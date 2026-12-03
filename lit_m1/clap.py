@@ -21,6 +21,37 @@ import torch.nn.functional as F
 
 from . import config
 
+_HF_PATCHED = False
+
+
+def _patch_hf_cache_first():
+    """Make open_clip read the HF cache first; only miss goes online.
+
+    open_clip calls `hf_hub_download` for config/weights; without this
+    every load re-checks the hub even when the files are cached.
+    """
+    global _HF_PATCHED
+    if _HF_PATCHED:
+        return
+    try:
+        import open_clip.pretrained as P
+    except Exception:
+        return
+    orig = getattr(P, "hf_hub_download", None)
+    if orig is None:
+        return
+
+    def _cached(*args, **kwargs):
+        kwargs.setdefault("local_files_only", True)
+        try:
+            return orig(*args, **kwargs)
+        except Exception:
+            kwargs["local_files_only"] = False
+            return orig(*args, **kwargs)
+
+    P.hf_hub_download = _cached
+    _HF_PATCHED = True
+
 
 class ClapEncoder:
     hub = config.CLAP_HUB
@@ -30,13 +61,17 @@ class ClapEncoder:
         import open_clip
 
         self.device = torch.device(device) if device is not None else torch.device(config.DEVICE)
+        _patch_hf_cache_first()
         model, preprocess = open_clip.create_model_from_pretrained(self.hub, device=self.device)
         model.eval()
         model.requires_grad_(False)
         self.model = model
         self.preprocess = preprocess
         self._patchify = preprocess()          # stateless (waveform, sr) -> patch dict
-        self.tokenizer = open_clip.get_tokenizer(self.hub)
+        try:  # cached tokenizer: no hub round-trip when the files exist
+            self.tokenizer = open_clip.get_tokenizer(self.hub, local_files_only=True)
+        except Exception:
+            self.tokenizer = open_clip.get_tokenizer(self.hub)
         self.context_length = getattr(self.tokenizer, "context_length", None)
         self.sample_rate = int(config.CLAP_SR)  # 32000
 

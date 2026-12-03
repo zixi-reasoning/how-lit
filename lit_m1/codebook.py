@@ -164,6 +164,49 @@ class VelocityCodebook:
                    token_offsets=token_offsets,
                    token_durations=token_durations)
 
+    @classmethod
+    def build_from_v(cls, vs, mean_latent, token_frames=None,
+                     proto_frames: int | None = None,
+                     residuals: int = RESIDUAL_THREADS, seed: int = 0):
+        """Build the codebook from precomputed time-normalized velocities.
+
+        `vs` is [N, D, proto_frames] or [N, D*proto_frames] (v = x1 - x0
+        already); `mean_latent` is the mean of the time-normalized x1.
+        This is the compact-cache path: no full latents are kept.
+        """
+        vs = np.asarray(vs, dtype=np.float32)
+        if vs.ndim == 3:
+            n, dim, pf = vs.shape
+            proto_frames = int(pf)
+            vs = vs.reshape(n, dim * pf)
+        else:
+            dim = int(vs.shape[1] // int(proto_frames))
+        proto_frames = int(proto_frames)
+        main = vs.mean(axis=0)
+        res = vs - main
+        picked = _pick_residuals(res, int(residuals))
+        centers = np.concatenate([main[None], main[None] + picked], axis=0)
+        proto_t = centers.reshape(len(centers), dim, proto_frames)
+        toks = list(token_frames) if token_frames is not None else [None] * len(vs)
+        token_offsets, token_durations = cls._token_table(
+            vs, centers, dim, proto_frames, toks)
+        meta = {
+            "mode": "residual",
+            "protos": int(len(centers)),
+            "main_index": 0,
+            "residual_threads": int(residuals),
+            "latent_dim": dim,
+            "proto_frames": proto_frames,
+            "samples": int(len(vs)),
+            "noise_scale": float(config.NOISE_SCALE),
+            "pink_noise": bool(config.PINK_NOISE),
+            "seed": seed,
+            "ctc": int(token_offsets is not None),
+        }
+        return cls(proto_t, torch.as_tensor(mean_latent, dtype=torch.float32),
+                   meta, token_offsets=token_offsets,
+                   token_durations=token_durations)
+
     @staticmethod
     def _token_table(vs, centers, dim: int, proto_frames: int, token_frames):
         """Per-token velocity offsets from CTC alignments.

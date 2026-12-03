@@ -19,6 +19,8 @@ import torchaudio.functional as AF
 from tqdm import tqdm
 
 from . import config
+from .codebook import _norm_time
+from .noise import pink_noise_np
 
 
 # ---------------------------------------------------------------- audio
@@ -153,18 +155,20 @@ def texts(row) -> tuple[str, str, bool]:
 
 # ---------------------------------------------------------------- stream
 def stream_items(dataset: str = config.HF_DATASET, limit: int | None = None,
-                 split: str = "train"):
+                 split: str = "train", skip: int = 0):
     """Stream rows with audio left undecoded.
 
     The HF Audio feature decodes eagerly inside the dataset iterator, so
     one unreadable file (LibsndfileError: format not recognised) kills
     the whole run.  decode=False keeps raw bytes; prepare_row decodes and
-    skips a bad track.
+    skips a bad track.  `skip` resumes a partially built cache by row.
     """
     from datasets import Audio, load_dataset
 
     ds = load_dataset(dataset, split=split, streaming=True)
     ds = ds.cast_column("audio", Audio(decode=False))
+    if skip:
+        ds = ds.skip(int(skip))
     for i, row in enumerate(ds):
         if limit is not None and i >= limit:
             break
@@ -205,13 +209,37 @@ def prepare_row(row, codec, clap, max_seconds: float = config.MAX_SECONDS,
 
 # ---------------------------------------------------------------- cache
 class LatentCache:
+    COUNT = "count.txt"
+
+    @staticmethod
+    def meta(cache_dir) -> tuple[int, int]:
+        """(tracks, rows) already cached; legacy caches are counted."""
+        out = Path(cache_dir)
+        p = out / LatentCache.COUNT
+        if p.exists():
+            parts = p.read_text().split()
+            if len(parts) == 2:
+                return int(parts[0]), int(parts[1])
+        tracks = 0
+        for f in sorted(out.glob("shard_*.pt")):
+            payload = torch.load(f, map_location="cpu", weights_only=False)
+            tracks += len(payload["latent"])
+        return tracks, tracks
+
+    @staticmethod
+    def _write_count(out, tracks: int, rows: int) -> None:
+        (Path(out) / LatentCache.COUNT).write_text(f"{int(tracks)} {int(rows)}\n")
+
     @staticmethod
     def build(dataset: str, out_dir, codec, clap, limit: int | None = None,
               shard_size: int = 16,
-              max_seconds: float = config.MAX_SECONDS, ctc=None) -> Path:
+              max_seconds: float = config.MAX_SECONDS, ctc=None,
+              skip_rows: int = 0, shard_start: int = 0,
+              tracks_before: int = 0) -> Path:
+        """Stream `limit` more rows after `skip_rows`; continue shards."""
         out = Path(out_dir)
         out.mkdir(parents=True, exist_ok=True)
-        items, shard, total = [], 0, 0
+        items, shard, total, rows_seen = [], int(shard_start), 0, 0
 
         def flush():
             nonlocal items, shard
@@ -230,16 +258,21 @@ class LatentCache:
             }
             torch.save(payload, out / f"shard_{shard:05d}.pt")
             tqdm.write(f"wrote {out / f'shard_{shard:05d}.pt'} ({len(items)} tracks)")
+            LatentCache._write_count(out, tracks_before + total,
+                                     skip_rows + rows_seen)
             shard += 1
             items = []
 
         pbar = tqdm(total=limit, desc="fma-labeled", unit="track",
                     dynamic_ncols=True)
         try:
-            for i, row in enumerate(stream_items(dataset, limit=limit)):
+            for i, row in enumerate(stream_items(dataset, limit=limit,
+                                                 skip=skip_rows)):
+                rows_seen = i + 1
                 desc = str(row.get("description") or row.get("id") or "")
                 desc = " ".join(desc.split())[:56]
-                pbar.set_postfix_str(f"row {i} | {desc}", refresh=False)
+                pbar.set_postfix_str(f"row {skip_rows + i} | {desc}",
+                                     refresh=False)
                 item = prepare_row(row, codec, clap, max_seconds=max_seconds,
                                    ctc=ctc)
                 pbar.update(1)
@@ -252,7 +285,10 @@ class LatentCache:
         finally:
             pbar.close()
         flush()
-        tqdm.write(f"cache done: {out} tracks {total}")
+        LatentCache._write_count(out, tracks_before + total,
+                                 skip_rows + rows_seen)
+        tqdm.write(f"cache done: {out} tracks {tracks_before + total} "
+                   f"(+{total} this run)")
         return out
 
     @staticmethod
@@ -277,6 +313,114 @@ class LatentCache:
         return out
 
 
+class VelocityCache:
+    """Compact cache: v = x1 - pink_noise(x0), time-normalized.
+
+    768 KB per track (128 x 1500 float32) instead of the full latent, so
+    25k tracks fit in ~19 GB.  Resume is incremental via vcount.txt; the
+    per-row noise is seeded by (seed, row), so a resumed run matches the
+    uninterrupted one.
+    """
+
+    COUNT = "vcount.txt"
+
+    @staticmethod
+    def meta(cache_dir) -> tuple[int, int]:
+        p = Path(cache_dir) / VelocityCache.COUNT
+        if p.exists():
+            parts = p.read_text().split()
+            if len(parts) == 2:
+                return int(parts[0]), int(parts[1])
+        return 0, 0
+
+    @staticmethod
+    def _write_count(out, tracks: int, rows: int) -> None:
+        (Path(out) / VelocityCache.COUNT).write_text(
+            f"{int(tracks)} {int(rows)}\n")
+
+    @staticmethod
+    def build(dataset: str, out_dir, codec, clap, limit: int | None = None,
+              shard_size: int = 64,
+              max_seconds: float = config.MAX_SECONDS, ctc=None,
+              proto_frames: int = config.PROTO_FRAMES, seed: int = 0,
+              skip_rows: int = 0, shard_start: int = 0,
+              tracks_before: int = 0) -> Path:
+        out = Path(out_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        items, shard, total, rows_seen = [], int(shard_start), 0, 0
+
+        def flush():
+            nonlocal items, shard
+            if not items:
+                return
+            x_mean = torch.stack([x["x_norm"] for x in items]).mean(dim=0)
+            payload = {
+                "v": [x["v"] for x in items],          # [128, proto_frames]
+                "lyric_ids": [x["lyric_ids"] for x in items],
+                "x_mean": x_mean,                      # [128, proto_frames]
+                "n": len(items),
+            }
+            torch.save(payload, out / f"vshard_{shard:05d}.pt")
+            tqdm.write(f"wrote {out / f'vshard_{shard:05d}.pt'} ({len(items)} tracks)")
+            VelocityCache._write_count(out, tracks_before + total,
+                                       skip_rows + rows_seen)
+            shard += 1
+            items = []
+
+        pbar = tqdm(total=limit, desc="fma-labeled", unit="track",
+                    dynamic_ncols=True)
+        try:
+            for i, row in enumerate(stream_items(dataset, limit=limit,
+                                                 skip=skip_rows)):
+                rows_seen = i + 1
+                desc = str(row.get("description") or row.get("id") or "")
+                desc = " ".join(desc.split())[:56]
+                pbar.set_postfix_str(f"row {skip_rows + i} | {desc}",
+                                     refresh=False)
+                item = prepare_row(row, codec, clap, max_seconds=max_seconds,
+                                   ctc=ctc)
+                pbar.update(1)
+                if item is None:
+                    continue
+                x1 = item["latent"].float()
+                rng = np.random.default_rng([int(seed), int(skip_rows + i)])
+                x0 = (pink_noise_np(tuple(x1.shape), rng, config.NOISE_SCALE)
+                      if config.PINK_NOISE
+                      else rng.normal(0.0, config.NOISE_SCALE,
+                                      size=tuple(x1.shape)).astype(np.float32))
+                v = x1.numpy() - x0
+                vn = _norm_time(torch.from_numpy(v), int(proto_frames))
+                xn = _norm_time(x1, int(proto_frames))
+                items.append({"v": vn, "x_norm": xn,
+                              "lyric_ids": item["lyric_ids"]})
+                total += 1
+                if len(items) >= shard_size:
+                    flush()
+        finally:
+            pbar.close()
+        flush()
+        VelocityCache._write_count(out, tracks_before + total,
+                                   skip_rows + rows_seen)
+        tqdm.write(f"velocity cache done: {out} tracks "
+                   f"{tracks_before + total} (+{total} this run)")
+        return out
+
+    @staticmethod
+    def load(cache_dir):
+        files = sorted(Path(cache_dir).glob("vshard_*.pt"))
+        if not files:
+            raise FileNotFoundError(f"no vshards in {cache_dir}")
+        vs, toks, x_sum, n = [], [], None, 0
+        for f in files:
+            p = torch.load(f, map_location="cpu", weights_only=False)
+            vs.extend(p["v"])
+            toks.extend(p["lyric_ids"])
+            xm = p["x_mean"] * int(p["n"])
+            x_sum = xm if x_sum is None else x_sum + xm
+            n += int(p["n"])
+        return torch.stack(vs), x_sum / max(1, n), toks
+
+
 # ---------------------------------------------------------------- toy
 def toy_rows(n: int = 8, sr: int = config.SR, seconds: float = 5.0):
     """Sine/chirp rows for smoke tests; no dataset, no download."""
@@ -296,5 +440,5 @@ def toy_rows(n: int = 8, sr: int = config.SR, seconds: float = 5.0):
 
 __all__ = [
     "clip_from_row", "texts", "stream_items", "prepare_row",
-    "LatentCache", "toy_rows",
+    "LatentCache", "VelocityCache", "toy_rows",
 ]

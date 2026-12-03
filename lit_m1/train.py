@@ -63,23 +63,126 @@ def _toy_cache(args) -> dict:
     }
 
 
+# ------------------------------------------------- compact velocity cache
+def build_velocity_cache(args) -> None:
+    """Incremental compact cache: v per track, 768 KB instead of 5.5 MB."""
+    cache = Path(args.cache)
+    if args.rebuild and cache.exists():
+        shutil.rmtree(cache)
+    have_tracks, have_rows = (data.VelocityCache.meta(cache)
+                              if cache.exists() else (0, 0))
+    want = args.limit
+    if want is not None and have_rows >= want:
+        print("velocity cache:", cache, "tracks", have_tracks,
+              "rows", have_rows, flush=True)
+        return
+    codec = EncodecCodec(device=args.device)
+    clap = ClapEncoder(device=args.device)
+    ctc = LyricCtc(device=args.device)
+    shard_start = (len(sorted(cache.glob("vshard_*.pt")))
+                   if cache.exists() else 0)
+    print(f"velocity cache: {cache} tracks {have_tracks} rows {have_rows} "
+          f"-> target rows {want}", flush=True)
+    data.VelocityCache.build(
+        args.data, cache, codec, clap,
+        limit=None if want is None else int(want) - have_rows,
+        max_seconds=args.max_seconds, ctc=ctc,
+        proto_frames=args.proto_frames, seed=args.seed,
+        skip_rows=have_rows, shard_start=shard_start,
+        tracks_before=have_tracks,
+    )
+
+
+def build_codebook_streaming(args) -> VelocityCodebook:
+    """One pass, no disk cache: keep the 25k x 768 KB velocity table in
+    RAM (~19 GB) and hand it straight to the codebook builder."""
+    from lit_m1.data import _norm_time, prepare_row, stream_items
+    from lit_m1.noise import pink_noise_np
+    import numpy as np
+
+    codec = EncodecCodec(device=args.device)
+    clap = ClapEncoder(device=args.device)
+    ctc = LyricCtc(device=args.device)
+    vs, toks, x_sum, n = [], [], None, 0
+    pbar = tqdm(total=args.limit, desc="fma-labeled", unit="track",
+                dynamic_ncols=True)
+    try:
+        for i, row in enumerate(stream_items(args.data, limit=args.limit)):
+            item = prepare_row(row, codec, clap,
+                               max_seconds=args.max_seconds, ctc=ctc)
+            pbar.update(1)
+            if item is None:
+                continue
+            x1 = item["latent"].float()
+            rng = np.random.default_rng([int(args.seed), int(i)])
+            x0 = (pink_noise_np(tuple(x1.shape), rng, config.NOISE_SCALE)
+                  if config.PINK_NOISE
+                  else rng.normal(0.0, config.NOISE_SCALE,
+                                  size=tuple(x1.shape)).astype(np.float32))
+            vn = _norm_time(torch.from_numpy(x1.numpy() - x0),
+                            int(args.proto_frames))
+            xn = _norm_time(x1, int(args.proto_frames))
+            vs.append(vn)
+            toks.append(item["lyric_ids"])
+            x_sum = xn if x_sum is None else x_sum + xn
+            n += 1
+    finally:
+        pbar.close()
+    if not vs:
+        raise RuntimeError("no usable tracks")
+    vs = torch.stack(vs)
+    x_mean = x_sum / n
+    print("stream done: tracks", n, "vs", tuple(vs.shape), flush=True)
+    cb = VelocityCodebook.build_from_v(
+        vs, x_mean, token_frames=toks,
+        proto_frames=args.proto_frames,
+        residuals=args.protos - 1, seed=args.seed)
+    path = cb.save(args.codebook_out)
+    print("codebook:", path, "centers", len(cb), "meta", cb.meta, flush=True)
+    return cb
+
+
+def build_codebook_from_velocity(args) -> VelocityCodebook:
+    cache = Path(args.cache)
+    if not cache.exists() or data.VelocityCache.meta(cache)[0] == 0:
+        build_velocity_cache(args)
+    vs, x_mean, toks = data.VelocityCache.load(cache)
+    cb = VelocityCodebook.build_from_v(
+        vs, x_mean, token_frames=toks,
+        proto_frames=args.proto_frames,
+        residuals=args.protos - 1, seed=args.seed)
+    path = cb.save(args.codebook_out)
+    print("codebook:", path, "centers", len(cb), "meta", cb.meta, flush=True)
+    return cb
+
+
 def load_or_build_cache(args) -> dict:
     if args.toy:
         return _toy_cache(args)
     cache = Path(args.cache)
     if args.rebuild and cache.exists():
         shutil.rmtree(cache)
-    shards = sorted(cache.glob("shard_*.pt"))
-    if shards:
-        print("cache:", cache, "shards", len(shards), flush=True)
-        return data.LatentCache.load(cache)
-    codec = EncodecCodec(device=args.device)
-    clap = ClapEncoder(device=args.device)
-    ctc = LyricCtc(device=args.device)      # CTC lyric aligner
-    data.LatentCache.build(
-        args.data, cache, codec, clap,
-        limit=args.limit, max_seconds=args.max_seconds, ctc=ctc,
-    )
+    have_tracks, have_rows = (data.LatentCache.meta(cache)
+                              if cache.exists() else (0, 0))
+    want = args.limit
+    if want is None or have_rows < want:
+        codec = EncodecCodec(device=args.device)
+        clap = ClapEncoder(device=args.device)
+        ctc = LyricCtc(device=args.device)      # CTC lyric aligner
+        shard_start = (len(sorted(cache.glob("shard_*.pt")))
+                       if cache.exists() else 0)
+        print(f"cache: {cache} tracks {have_tracks} rows {have_rows} "
+              f"-> target rows {want}", flush=True)
+        data.LatentCache.build(
+            args.data, cache, codec, clap,
+            limit=(None if want is None else int(want) - have_rows),
+            max_seconds=args.max_seconds, ctc=ctc,
+            skip_rows=have_rows, shard_start=shard_start,
+            tracks_before=have_tracks,
+        )
+    else:
+        print("cache:", cache, "tracks", have_tracks, "rows", have_rows,
+              flush=True)
     return data.LatentCache.load(cache)
 
 
@@ -188,9 +291,24 @@ def main(argv=None) -> int:
     p.add_argument("--prefix", default="m1_")
     p.add_argument("--toy", action="store_true")
     p.add_argument("--rebuild", action="store_true")
+    p.add_argument("--compact", action="store_true",
+                   help="compact velocity cache (768KB/track) for 25k-scale runs")
+    p.add_argument("--stream", action="store_true",
+                   help="no disk cache: stream once and build the codebook in RAM")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--device", default=config.DEVICE)
     args = p.parse_args(argv)
+
+    if args.stream:
+        build_codebook_streaming(args)
+        return 0
+
+    if args.compact:
+        if args.stage in ("data", "all"):
+            build_velocity_cache(args)
+        if args.stage in ("codebook", "all"):
+            build_codebook_from_velocity(args)
+        return 0
 
     cache = load_or_build_cache(args)
     print("tracks:", len(cache["latent"]), flush=True)

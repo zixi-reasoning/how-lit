@@ -28,7 +28,18 @@ def _mps():
         return False
 
 
-DEVICE = "cpu"
+def _auto_device() -> str:
+    """cuda > mps > cpu; every stage runs on whichever is picked."""
+    try:
+        import torch
+        if torch.cuda.is_available():
+            return "cuda"
+    except Exception:
+        pass
+    return "mps" if _mps() else "cpu"
+
+
+DEVICE = _auto_device()
 
 # EnCodec representation (Facebook codec, mature)
 SR = 24000

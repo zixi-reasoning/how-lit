@@ -125,23 +125,64 @@ class LyricCtc:
         from transformers import Wav2Vec2ForCTC
 
         self.device = torch.device(device or config.DEVICE)
-        self.model = Wav2Vec2ForCTC.from_pretrained(
-            "facebook/wav2vec2-base-960h").to(self.device).eval()
+        try:  # cache first: never re-download when the weights exist
+            self.model = Wav2Vec2ForCTC.from_pretrained(
+                "facebook/wav2vec2-base-960h", local_files_only=True)
+        except Exception:
+            self.model = Wav2Vec2ForCTC.from_pretrained(
+                "facebook/wav2vec2-base-960h")
+        self.model = self.model.to(self.device).eval()
         # HF vocab -> this project's LABELS order (blank + 28 symbols).
         self._keep = torch.tensor([0] + list(range(4, 32)))
-        # torchaudio 2.9 returns 1-based target indices from forced_align;
-        # 2.8 returns the token values themselves.  Detect once.
-        self._token_align = self._detect_align_mode()
 
-    @staticmethod
-    def _detect_align_mode() -> bool:
-        """True if forced_align returns token values (torchaudio 2.8)."""
-        lp = torch.log_softmax(torch.zeros(1, 4, N_CLASSES), dim=-1)
-        tgt = [5, 7]
-        aln, _ = torchaudio.functional.forced_align(
-            lp, torch.tensor([tgt], dtype=torch.int32), blank=BLANK)
-        nonzero = set(aln.flatten().tolist()) - {0}
-        return nonzero.issubset(set(tgt))
+    # ------------------------------------------------------------ align
+    def _viterbi(self, log_probs: torch.Tensor, targets) -> torch.Tensor:
+        """CTC forced alignment in log space on the model's device.
+
+        One vectorized DP step per frame over the blank-extended target
+        sequence (length 2L+1).  Runs on CUDA when the model does, and on
+        CPU otherwise; there is no C++/CPU-only aligner in the path.
+        Returns one token id per 50 Hz frame (0 = blank).
+        """
+        lp = log_probs[0]                       # [T, C]
+        T = int(lp.shape[0])
+        L = len(targets)
+        if L == 0 or T == 0:
+            return torch.zeros(T, dtype=torch.long, device=lp.device)
+        if T < L:
+            raise ValueError(f"alignment needs >= {L} frames, got {T}")
+        ext = torch.zeros(2 * L + 1, dtype=torch.long, device=lp.device)
+        ext[1::2] = torch.as_tensor(list(targets), dtype=torch.long,
+                                    device=lp.device)
+        S = ext.numel()
+        neg = torch.finfo(lp.dtype).min
+        alpha = torch.full((S,), neg, device=lp.device)
+        alpha[0] = lp[0, 0]
+        alpha[1] = lp[0, ext[1]]
+        # a skip transition j-2 -> j is legal only at a non-blank that
+        # differs from the previous non-blank
+        skip_ok = torch.zeros(S, dtype=torch.bool, device=lp.device)
+        skip_ok[2:] = (ext[2:] != 0) & (ext[2:] != ext[:-2])
+        back = torch.zeros((T, S), dtype=torch.int8, device=lp.device)
+        pad1 = torch.full((1,), neg, device=lp.device)
+        pad2 = torch.full((2,), neg, device=lp.device)
+        for t in range(1, T):
+            stay = alpha
+            adv1 = torch.cat([pad1, alpha[:-1]])
+            adv2 = torch.cat([pad2, alpha[:-2]])
+            adv2 = torch.where(skip_ok, adv2, neg)
+            stacked = torch.stack([stay, adv1, adv2])       # [3, S]
+            back[t] = stacked.argmax(dim=0).to(torch.int8)
+            alpha = torch.logsumexp(stacked, dim=0) + lp[t, ext]
+        j = S - 2 if (S >= 2 and alpha[S - 2] > alpha[S - 1]) else S - 1
+        path = torch.empty(T, dtype=torch.long, device=lp.device)
+        back_cpu = back.cpu()
+        jj = int(j)
+        for t in range(T - 1, -1, -1):
+            path[t] = ext[jj]
+            if t:
+                jj -= int(back_cpu[t, jj].item())
+        return path
 
     # ------------------------------------------------------------ core
     @torch.no_grad()
@@ -169,20 +210,15 @@ class LyricCtc:
         targets = tokenize(lyrics)
         if not targets or frames <= 0:
             return np.full(int(frames), -1, dtype=np.int16)
-        lp = self.log_probs(wav, sr).cpu()
-        aln, _ = torchaudio.functional.forced_align(
-            lp, torch.tensor([targets], dtype=torch.int32), blank=BLANK)
-        aln = aln[0].numpy()
+        lp = self.log_probs(wav, sr)
+        aln = self._viterbi(lp, targets).cpu().numpy()
         idx = np.minimum(
             (np.arange(int(frames)) * len(aln) / int(frames)).astype(int),
             len(aln) - 1)
         a = aln[idx]
         out = np.full(int(frames), -1, dtype=np.int16)
         m = a > 0
-        if self._token_align:
-            out[m] = a[m].astype(np.int16)          # values are token ids
-        else:
-            out[m] = np.asarray(targets, dtype=np.int16)[a[m] - 1]
+        out[m] = a[m].astype(np.int16)          # values are token ids
         return out
 
     def recognize(self, wav, sr: int = config.SR) -> str:
