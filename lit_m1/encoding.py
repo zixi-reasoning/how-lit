@@ -15,9 +15,14 @@ The 64-dim layout is a named table, not magic offsets:
     step           1      exact
     has_lyrics     1      exact
     desc           6      4
-    lyrics         6      4
+    lyric_ctc      6      4
     pad            1      exact
     total         64
+
+The lyrics are **not** a CLAP embedding: `lyric_ctc` carries the CTC
+lyric progress at the current frame (current/next/previous character
+token, position, run progress, instrumental flag).  Description stays
+CLAP; the lyric timeline comes from `lit_m1/ctc.py`.
 """
 from __future__ import annotations
 
@@ -57,7 +62,7 @@ LAYOUT = (
     ("step", 1, 0),
     ("has_lyrics", 1, 0),
     ("desc", DESC_DIMS, 4),
-    ("lyrics", LYRICS_DIMS, 4),
+    ("lyric_ctc", LYRICS_DIMS, 4),
     ("pad", 1, 0),
 )
 TOTAL_STATE_DIMS = sum(n for _name, n, _levels in LAYOUT)
@@ -107,8 +112,13 @@ def _as_np(x) -> np.ndarray:
     return x
 
 
-def state_vector(x, t: float, step: int, desc, lyrics, has_lyrics: bool) -> list[float]:
-    """Build the 64-dim robot-codec state vector (raw floats)."""
+def state_vector(x, t: float, step: int, desc, lyric_feats,
+                 has_lyrics: bool) -> list[float]:
+    """Build the 64-dim robot-codec state vector (raw floats).
+
+    `desc` is the CLAP description embedding; `lyric_feats` is the
+    6-float CTC lyric progress vector (never a CLAP lyrics embedding).
+    """
     z = _as_np(x)
     if z.ndim == 1:
         z = z[:, None]
@@ -120,7 +130,9 @@ def state_vector(x, t: float, step: int, desc, lyrics, has_lyrics: bool) -> list
            + _pool(amax, LATENT_ABS_DIMS))
     vec += [float(t), float(step) / max(1, config.EULER_STEPS),
             1.0 if has_lyrics else 0.0]
-    vec += _pool(_as_np(desc), DESC_DIMS) + _pool(_as_np(lyrics), LYRICS_DIMS)
+    feats = [float(v) for v in np.asarray(lyric_feats, dtype=np.float64).reshape(-1)[:LYRICS_DIMS]]
+    feats += [0.0] * (LYRICS_DIMS - len(feats))
+    vec += _pool(_as_np(desc), DESC_DIMS) + feats
     vec += [0.0]
     vec = [0.0 if not math.isfinite(v) else float(v) for v in vec]
     assert len(vec) == TOTAL_STATE_DIMS

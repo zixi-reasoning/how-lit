@@ -1,8 +1,14 @@
+# local, heavy, or generated — never commit
 .venv/
 __pycache__/
 *.pyc
 data/cache/
 outputs/
+third_party/
 *.so
 *.dylib
+*.wav
+*.pt
+*.npz
+*.progress
 checkpoints/trees/

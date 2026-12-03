@@ -6,10 +6,13 @@
         --text "warm lo-fi hip hop" --lyrics "late night, the city hums" \
         --seconds 180 --out outputs/m1.wav
 
-The two texts are encoded separately by CLAP2 and concatenated; they are
-not merged into one prompt.  There is no neural network: the velocity
-field is the residual codebook (1 main + 15 residuals by default), and
-the LIT tree searches the denoising equation over the full song length.
+The two texts are handled differently: the description is a CLAP2
+embedding; the lyrics are **not** CLAP — they are a CTC character
+sequence (aligned to the song by mean durations), so the flow is
+conditioned on what is being sung at each frame.  There is no neural
+network: the velocity field is the residual codebook plus per-token CTC
+offsets, and the LIT tree searches the denoising equation over the full
+song length.
 """
 from __future__ import annotations
 
@@ -45,7 +48,6 @@ def main(argv=None) -> int:
                    help="session tree (safetensors); default next to --out")
     p.add_argument("--steps", type=int, default=config.EULER_STEPS)
     p.add_argument("--max-nodes", type=int, default=config.MAX_NODES)
-    p.add_argument("--threshold", type=float, default=config.JUDGE_THRESHOLD)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--device", default=config.DEVICE)
     args = p.parse_args(argv)
@@ -59,6 +61,11 @@ def main(argv=None) -> int:
     codebook = VelocityCodebook.load(args.ckpt, device=args.device)
     tree_path = args.tree_out or str(Path(args.out).with_suffix(".safetensors"))
 
+    ctc = None
+    if (args.lyrics or "").strip():
+        from lit_m1.ctc import LyricCtc
+        ctc = LyricCtc(device=args.device)
+
     result = generate(
         text=args.text,
         lyrics=args.lyrics,
@@ -68,14 +75,14 @@ def main(argv=None) -> int:
         steps=args.steps,
         seconds=args.seconds,
         max_nodes=args.max_nodes,
-        threshold=args.threshold,
         seed=args.seed,
         device=args.device,
         out_path=args.out,
         tree_path=tree_path,
+        ctc=ctc,
     )
     if result is None:
-        print("no goal path found (try a lower --threshold or more --max-nodes)")
+        print("no halting path found (increase --max-nodes)")
         return 1
 
     # No JSON artifact: the session tree is safetensors, the audio is wav.
@@ -83,8 +90,9 @@ def main(argv=None) -> int:
         "text": args.text,
         "lyrics": args.lyrics,
         "seconds": result["seconds"],
-        "threshold": args.threshold,
+        "potential": result["potential"],
         "similarity": result["similarity"],
+        "ctc_similarity": result["ctc_similarity"],
         "path_len": result["path_len"],
         "root_key_hex": result["root_key_hex"],
         "stats": {k: v for k, v in result["stats"].items() if k != "elapsed"},

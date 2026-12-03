@@ -55,8 +55,9 @@ CLAP_SR = 32000
 HF_DATASET = "Reubencf/fma-labeled"
 COND_DIM = 2 * CLAP_DIM        # 1024
 
-# Unified 16-hex encoding (robot-style, sandbox/lerobot_host/lit_codec.py)
-SCHEMA_NAME = "lit_m1_music_v1"
+# Unified 16-hex encoding (robot-style; the codec is vendored in
+# lit_m1/lit_codec.py so LIT-M1 is standalone).
+SCHEMA_NAME = "lit_m1_music_v2_ctc"
 STATE_SLOTS = 64
 ACTION_DIM = 4                 # velocity proto index, step scale, branch, reserved
 
@@ -67,6 +68,12 @@ ACTION_DIM = 4                 # velocity proto index, step scale, branch, reser
 VELOCITY_PROTOS = 16
 CODEBOOK_BATCH = 512
 
+# CTC lyric path (lyrics never go through CLAP).  The pretrained
+# character-CTC model aligns training audio and supplies the lyric
+# timeline; its similarity is reported as the post-halt IF, never used
+# as a search threshold.
+CTC_SR = 16000
+
 # Euler + LIT search (original).  EULER_STEPS is the *inference* Euler
 # integration count for the flow ODE.  Flow-matching training is direct
 # (v = x1 - x0, 0 Euler steps): only the codebook is trained, no Euler
@@ -74,6 +81,5 @@ CODEBOOK_BATCH = 512
 # truncate inference to that many steps.
 EULER_STEPS = 32
 TRAIN_STEPS = 0
-JUDGE_THRESHOLD = 0.20
 NOISE_SCALE = 1.0
 MAX_NODES = 4000

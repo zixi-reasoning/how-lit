@@ -3,17 +3,21 @@
 One-shot, non-autoregressive text-to-full-song.  **Pink noise** goes
 through an Euler flow matching ODE to a full-song EnCodec latent; the LIT
 search operator searches the denoising equation (residual center + step)
-at every Euler step.  **CLAP2 is the only text encoder**: its joint
-512-d text/audio space is both the condition and the judge.
+at every Euler step.  **CLAP2 encodes the description; lyrics go through
+a CTC character model**, never through CLAP.  There are **no
+thresholds**: the codebook is the potential (`E = ½‖x-μ‖²`), Euler
+integrates its descent to `t = 1`, and halting is the goal.  CLAP/CTC
+similarities are a post-halt player IF, not a gate.
 
 ## What is ours, what is mature
 
 | Part | Role | Source |
 |---|---|---|
 | EnCodec 24 kHz | audio representation / decoder | Facebook (mature) |
-| CLAP2-small | joint text+audio embedding, judge | LAION (mature) |
+| CLAP2-small | description embedding | LAION (mature) |
+| wav2vec2-960h CTC | lyric alignment + lyric IF | PyTorch (mature) |
 | `Reubencf/fma-labeled` | streamed audio + description + lyrics | HF (mature) |
-| **residual codebook** | 1 main + 15 residual centers (16 total; --protos 32/64), no clustering | **original core** |
+| **residual codebook** | 1 main + 15 residual centers (16 total; --protos 32/64), no clustering; the potential | **original core** |
 | **LIT strategy search** | searches center / step / branch at every Euler step | **original** |
 
 The flow is a single ODE integration (one-shot) over the **full song**:
@@ -52,9 +56,12 @@ The complete pipeline is `lit_m1/train.py` (no neural network, no JSON;
   artifacts are safetensors, and no JSON checkpoint is written.
 
 The dataset has **two condition texts per track**: `description` and
-`lyrics`.  They are encoded by CLAP2 **separately** and concatenated into
-a 1024-d condition; they are not merged into one prompt.  For tracks
-without lyrics the lyrics embedding is zeros.
+`lyrics`.  They take different paths: the description is a CLAP2 text
+embedding; the lyrics are a **CTC character sequence** (wav2vec2-960h),
+forced-aligned to the training audio and spread over the song by mean
+durations at inference.  The codebook learns one velocity offset per
+lyric token, so the flow is conditioned on which character is being sung
+at each frame.  Lyrics never enter CLAP.
 
 Generate with two separate conditions (tree saved as safetensors, no JSON):
 
@@ -70,38 +77,43 @@ Generate with two separate conditions (tree saved as safetensors, no JSON):
 ## Architecture
 
 ```
-description ──CLAP2──► desc[512]  ─┐
-lyrics      ──CLAP2──► lyrics[512]┴─► cond[1024] ─┐
-                                                   v
+description ──CLAP2──► desc[512] ───────────────┐
+lyrics ──CTC align──► token per 75 Hz frame ──► per-token velocity offsets
+                                                 v
 pink noise x0 ──Euler flow──► x1[128,T] ──EnCodec──► full song
                     ^                (T = full length)
-                    │ residual center + step scale + branch
+                    │ residual center + step scale + CTC offset
               LIT search tree (the denoising equation)
                     │
-              judge: CLAP audio · (description, lyrics), 30 s windows
+              halt at t=1; IF (after halting): CLAP desc · CTC lyrics
 ```
 
 - State: 64 u64 slots (full-song EnCodec latent summary + Euler time +
-  step + description/lyrics summaries); the key is one 64-bit value
-  printed as **16 hex digits**.
-- Action: residual center (1 main + 15 residuals = 16 by default) + step scale,
-  packed into one u64 and printed as **16 hex digits**; the operator sees
-  only `lit_key` + `lit_action`.
-- Transition: one Euler step with the chosen residual center, resampled
-  to the full-song length.
-- Judge: cosine similarity between the generated audio's CLAP embedding
-  and both condition embeddings, averaged over up to 3 × 30 s windows
-  (one line of IF).
+  step + description summary + CTC lyric progress); the key is one
+  64-bit value printed as **16 hex digits**.
+- Action: residual center (1 main + 15 residuals = 16 by default) + step
+  scale, packed into one u64 and printed as **16 hex digits**; the
+  operator sees only `lit_key` + `lit_action`.
+- Potential: `E(x) = ½·mean((x - μ)²)`, μ = codebook mean latent;
+  `-∇E = μ - x` is the prototype ranking direction.  Euler integrates
+  the descent to `t = 1`; halting is the goal, no threshold.
+- Transition: one Euler step with the chosen residual center plus the
+  per-frame CTC token offset, resampled to the full-song length.
+- IF (post-halt, never gates search): CLAP cosine between the generated
+  audio and the description, and CTC character similarity between the
+  CTC decode and the lyrics.
 - Open set: the tree samples one new center/step action per expansion;
   the **C operator** applies the Hamming triangle guard and the
   exact-key dominance pop (no Python ruler).
 
 ## Limits
 
-- CLAP2 text is English-only; long lyrics are truncated by the text
-  tower.  The dataset provides lyrics as a second condition, so the flow
-  can learn vocal-like audio, but intelligible singing is not guaranteed;
-  a dedicated vocal model would be needed for that.
+- CLAP2 text is English-only; long lyrics are truncated by the CTC
+  tokenizer (characters are dropped if outside the 29-symbol set).  The
+  dataset provides lyrics as a second condition, so the flow can learn
+  vocal-like audio, but intelligible singing depends on the alignments
+  and the tiny velocity table; a dedicated singing CTC model would
+  improve it.
 - The HF dataset is streamed (`datasets` streaming); latent caching walks
   the stream once and writes shards of **full songs**.  Use a small
   `--limit` first; the default build wants at least as many tracks as

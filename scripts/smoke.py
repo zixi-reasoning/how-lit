@@ -24,7 +24,7 @@ from lit_m1.codebook import VelocityCodebook  # noqa: E402
 from lit_m1.codec import EncodecCodec  # noqa: E402
 from lit_m1.search import LitAction, LitWorld, generate  # noqa: E402
 
-DEV = "cpu"
+DEV = "cuda" if torch.cuda.is_available() else "cpu"
 
 
 def check(name: str, fn):
@@ -68,7 +68,7 @@ def main() -> int:
 
     def hex_probe():
         vec = encoding.state_vector(
-            latents[0], 0.0, 0, desc_emb[0], lyr_emb[0], False)
+            latents[0], 0.0, 0, desc_emb[0], [0.0] * 6, False)
         words = encoding.state_words(vec)
         key = encoding.state_key(words)
         code = encoding.action_code(1, 1.0, 0)
@@ -114,7 +114,7 @@ def main() -> int:
         "lit search + decode",
         lambda: generate(
             "a clean sine tone", "", codec, clap, codebook=cb,
-            steps=4, seconds=5, max_nodes=80, threshold=-1.0,
+            steps=4, seconds=5, max_nodes=80,
             seed=0, device=DEV, out_path=config.OUT / "smoke.wav",
         ),
     )

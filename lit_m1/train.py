@@ -38,6 +38,7 @@ from lit_m1 import config, data, encoding  # noqa: E402
 from lit_m1.clap import ClapEncoder  # noqa: E402
 from lit_m1.codebook import VelocityCodebook  # noqa: E402
 from lit_m1.codec import EncodecCodec  # noqa: E402
+from lit_m1.ctc import LyricCtc  # noqa: E402
 from lit_m1.noise import pink_noise  # noqa: E402
 from lit_m1.search import FlowWorld, LitWorld  # noqa: E402
 
@@ -57,6 +58,8 @@ def _toy_cache(args) -> dict:
         "lyrics": torch.stack([x["lyrics"] for x in items]),
         "has_lyrics": [x["has_lyrics"] for x in items],
         "text": [x["text"] for x in items],
+        "lyric_text": [x.get("lyric_text", "") for x in items],
+        "lyric_ids": [x.get("lyric_ids") for x in items],
     }
 
 
@@ -72,9 +75,10 @@ def load_or_build_cache(args) -> dict:
         return data.LatentCache.load(cache)
     codec = EncodecCodec(device=args.device)
     clap = ClapEncoder(device=args.device)
+    ctc = LyricCtc(device=args.device)      # CTC lyric aligner
     data.LatentCache.build(
         args.data, cache, codec, clap,
-        limit=args.limit, max_seconds=args.max_seconds,
+        limit=args.limit, max_seconds=args.max_seconds, ctc=ctc,
     )
     return data.LatentCache.load(cache)
 
@@ -87,6 +91,7 @@ def build_codebook(cache: dict, args) -> VelocityCodebook:
         seed=args.seed,
         proto_frames=args.proto_frames,
         residuals=args.protos - 1,
+        token_frames=cache.get("lyric_ids"),
     )
     path = cb.save(args.codebook_out)
     print("codebook:", path, "centers", len(cb), "meta", cb.meta, flush=True)
@@ -120,8 +125,9 @@ def grow_tree(cache: dict, cb: VelocityCodebook, args) -> Path:
     tree_dir.mkdir(parents=True, exist_ok=True)
     latents = cache["latent"]
     descs = cache["desc"]
-    lyrics = cache["lyrics"]
     has = cache["has_lyrics"]
+    texts = cache.get("lyric_text") or [""] * len(latents)
+    lids = cache.get("lyric_ids") or [None] * len(latents)
     proto_frames = int(cb.meta.get("proto_frames", config.PROTO_FRAMES))
     n = len(latents)
     for i in tqdm(range(n), desc="tree", unit="song"):
@@ -129,11 +135,12 @@ def grow_tree(cache: dict, cb: VelocityCodebook, args) -> Path:
         T = int(x1.shape[-1])
         world = FlowWorld(
             None, None,
-            descs[i], lyrics[i], bool(has[i]),
+            descs[i], texts[i], bool(has[i]),
             codebook=cb,
             steps=args.tree_steps,
             seconds=T / config.FRAME_RATE,
             device=args.device,
+            lyric_ids=lids[i],
         )
         x0 = pink_noise((config.LATENT_DIM, T), args.device, config.NOISE_SCALE)
         obs = world.replay(x0)

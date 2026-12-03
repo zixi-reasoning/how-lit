@@ -63,7 +63,8 @@ def _pick_residuals(res: np.ndarray, n: int) -> np.ndarray:
 
 
 class VelocityCodebook:
-    def __init__(self, protos, mean_latent=None, meta=None):
+    def __init__(self, protos, mean_latent=None, meta=None,
+                 token_offsets=None, token_durations=None):
         self.protos = torch.as_tensor(protos, dtype=torch.float32)
         if self.protos.dim() != 3:
             raise ValueError(f"protos must be [K,D,T], got {tuple(self.protos.shape)}")
@@ -71,6 +72,11 @@ class VelocityCodebook:
             mean_latent = self.protos.mean(dim=0)
         self.mean_latent = torch.as_tensor(mean_latent, dtype=torch.float32)
         self.meta = dict(meta or {})
+        # CTC lyric condition: one velocity offset per character token
+        # (blank/space included) and its mean duration share.
+        self.token_offsets = (torch.as_tensor(token_offsets, dtype=torch.float32)
+                              if token_offsets is not None else None)
+        self.token_durations = dict(token_durations or {})
 
     def __len__(self) -> int:
         return int(self.protos.shape[0])
@@ -81,20 +87,40 @@ class VelocityCodebook:
     def to(self, device):
         self.protos = self.protos.to(device)
         self.mean_latent = self.mean_latent.to(device)
+        if self.token_offsets is not None:
+            self.token_offsets = self.token_offsets.to(device)
         return self
+
+    def token_offset_sequence(self, ids, proto_frames: int) -> torch.Tensor:
+        """Token ids [proto_frames] -> velocity offsets [D, proto_frames]."""
+        dim = int(self.protos.shape[1])
+        if self.token_offsets is None or ids is None:
+            return torch.zeros((dim, int(proto_frames)), dtype=torch.float32)
+        ids = torch.as_tensor(ids, dtype=torch.long).clamp(-1, self.token_offsets.shape[0] - 1)
+        off = self.token_offsets.to("cpu")[ids.clamp(min=0)]      # [T,D]
+        off[ids < 0] = 0.0
+        return off.t().contiguous()
 
     @classmethod
     def build(cls, latents, noise_scale: float = config.NOISE_SCALE,
               seed: int = 0, proto_frames: int = config.PROTO_FRAMES,
-              residuals: int = RESIDUAL_THREADS) -> "VelocityCodebook":
-        """1 main + `residuals` residual centers; no k-means."""
+              residuals: int = RESIDUAL_THREADS,
+              token_frames=None) -> "VelocityCodebook":
+        """1 main + `residuals` residual centers; no k-means.
+
+        `token_frames` is the per-song CTC lyric alignment (one token id
+        per 75 Hz frame, -1 blank) in the same order as `latents`; when
+        given, the codebook also learns one velocity offset per lyric
+        token (the CTC condition of the flow) and the mean duration of
+        each token.
+        """
         items = _as_list(latents)
         if not items:
             raise ValueError("no latents to build a codebook from")
         rng = np.random.default_rng(seed)
-        vs, means = [], []
+        vs, means, toks = [], [], []
         dim = int(items[0].shape[0])
-        for x1 in items:
+        for i, x1 in enumerate(items):
             x1 = x1.detach().float().cpu()
             if x1.shape[-1] < 2:
                 continue
@@ -106,6 +132,8 @@ class VelocityCodebook:
             xn = _norm_time(x1, proto_frames).numpy()
             vs.append(vn.reshape(-1))
             means.append(xn)
+            toks.append(token_frames[i] if token_frames is not None
+                        and i < len(token_frames) else None)
         if not vs:
             raise ValueError("no usable latents")
         vs = np.stack(vs)
@@ -116,6 +144,8 @@ class VelocityCodebook:
         picked = _pick_residuals(res, int(residuals))
         centers = np.concatenate([main[None], main[None] + picked], axis=0)
         proto_t = centers.reshape(len(centers), dim, int(proto_frames))
+        token_offsets, token_durations = cls._token_table(
+            vs, centers, dim, int(proto_frames), toks)
 
         meta = {
             "mode": "residual",
@@ -128,8 +158,49 @@ class VelocityCodebook:
             "noise_scale": float(noise_scale),
             "pink_noise": bool(config.PINK_NOISE),
             "seed": seed,
+            "ctc": int(token_offsets is not None),
         }
-        return cls(proto_t, means.mean(axis=0).astype(np.float32), meta)
+        return cls(proto_t, means.mean(axis=0).astype(np.float32), meta,
+                   token_offsets=token_offsets,
+                   token_durations=token_durations)
+
+    @staticmethod
+    def _token_table(vs, centers, dim: int, proto_frames: int, token_frames):
+        """Per-token velocity offsets from CTC alignments.
+
+        For every song, subtract the best global center and average the
+        residual per lyric token.  The result is a table the flow adds
+        at each frame: v(f) = center(f) + offset[token(f)].
+        """
+        if not any(t is not None for t in token_frames):
+            return None, {}
+        from .ctc import N_CLASSES, durations_from_ids
+
+        offsets = np.zeros((N_CLASSES, dim), dtype=np.float64)
+        counts = np.zeros(N_CLASSES, dtype=np.float64)
+        grid = np.arange(int(proto_frames))
+        for v, ids in zip(vs, token_frames):
+            if ids is None:
+                continue
+            ids = np.asarray(ids)
+            if ids.size < 2:
+                continue
+            idx = np.minimum((grid * ids.size / proto_frames).astype(int),
+                             len(ids) - 1)
+            ti = ids[idx]
+            vf = v / (np.linalg.norm(v) + 1e-8)
+            best = int(np.argmax(centers @ vf))
+            res = (v - centers[best]).reshape(dim, int(proto_frames))
+            for tok in np.unique(ti):
+                tok = int(tok)
+                if tok < 0:
+                    continue
+                m = ti == tok
+                offsets[tok] += res[:, m].sum(axis=1)
+                counts[tok] += float(m.sum())
+        seen = counts > 0
+        offsets[seen] /= counts[seen, None]
+        return offsets.astype(np.float32), durations_from_ids(token_frames)
 
     def save(self, path) -> Path:
         """Default checkpoint format: safetensors, not JSON."""
@@ -140,15 +211,19 @@ class VelocityCodebook:
             path = path.with_suffix(".safetensors")
         path.parent.mkdir(parents=True, exist_ok=True)
         meta = {str(k): str(v) for k, v in self.meta.items()}
-        meta["format"] = "lit_m1.codebook.residual.v1"
-        save_file(
-            {
-                "protos": self.protos.detach().cpu().contiguous(),
-                "mean_latent": self.mean_latent.detach().cpu().contiguous(),
-            },
-            str(path),
-            metadata=meta,
-        )
+        meta["format"] = "lit_m1.codebook.residual.v2"
+        tensors = {
+            "protos": self.protos.detach().cpu().contiguous(),
+            "mean_latent": self.mean_latent.detach().cpu().contiguous(),
+        }
+        if self.token_offsets is not None:
+            tensors["token_offsets"] = self.token_offsets.detach().cpu().contiguous()
+            dur = torch.zeros(int(self.token_offsets.shape[0]), dtype=torch.float32)
+            for k, v in self.token_durations.items():
+                if 0 <= int(k) < dur.numel():
+                    dur[int(k)] = float(v)
+            tensors["token_durations"] = dur
+        save_file(tensors, str(path), metadata=meta)
         return path
 
     @classmethod
@@ -158,13 +233,21 @@ class VelocityCodebook:
             from safetensors import safe_open
 
             with safe_open(str(path), framework="pt", device="cpu") as f:
+                keys = set(f.keys())
                 protos = f.get_tensor("protos")
                 mean = f.get_tensor("mean_latent")
+                off = f.get_tensor("token_offsets") if "token_offsets" in keys else None
+                dur = f.get_tensor("token_durations") if "token_durations" in keys else None
                 meta = dict(f.metadata() or {})
-            cb = cls(protos, mean, meta)
+            durations = ({i: float(v) for i, v in enumerate(dur.tolist()) if v > 0}
+                         if dur is not None else {})
+            cb = cls(protos, mean, meta, token_offsets=off,
+                     token_durations=durations)
         else:  # legacy .pt checkpoint
             ckpt = torch.load(path, map_location="cpu", weights_only=True)
-            cb = cls(ckpt["protos"], ckpt.get("mean_latent"), ckpt.get("meta"))
+            cb = cls(ckpt["protos"], ckpt.get("mean_latent"), ckpt.get("meta"),
+                     token_offsets=ckpt.get("token_offsets"),
+                     token_durations=ckpt.get("token_durations"))
         if device is not None:
             cb.to(device)
         return cb

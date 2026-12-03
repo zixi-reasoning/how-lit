@@ -7,6 +7,13 @@ is resampled to the song's length T.  The path to a CLAP goal is a
 numerical solution of dx/dt = v.  The initial state is **pink noise**,
 not white Gaussian.  No neural network is used.
 
+The codebook *is* the potential: E(x) = ½·mean((x - μ)²) with μ the
+codebook's mean latent, so -∇_x E = μ - x is exactly the direction the
+prototype search follows.  Prototypes are the discretized descent
+directions of that potential; Euler integrates them to t = 1, and
+halting is the goal.  There is no similarity threshold anywhere: the
+CLAP/CTC scores are a post-halt player IF, never a search gate.
+
 The operator only sees the 16-hex `lit_key` and `lit_action`; the state
 is 64 u64 slots and the action is a packed u64 (see encoding.py).
 """
@@ -23,6 +30,7 @@ from . import config, encoding
 from .clap import ClapEncoder
 from .codebook import VelocityCodebook
 from .codec import EncodecCodec
+from .ctc import LyricCtc, spread, tokenize
 from .noise import pink_noise
 
 if str(config.LIT_OPERATOR) not in sys.path:
@@ -40,15 +48,16 @@ class FlowWorld:
         codec: EncodecCodec,
         clap: ClapEncoder,
         desc: torch.Tensor,
-        lyrics: torch.Tensor,
+        lyrics: str,
         has_lyrics: bool,
         codebook: VelocityCodebook,
         steps: int | None = None,
         seconds: float | None = None,
         device=None,
-        threshold: float | None = None,
         noise_scale: float | None = None,
         step_grid=(0.75, 1.0, 1.25),
+        lyric_ids=None,
+        ctc: LyricCtc | None = None,
     ):
         self.codec = codec
         self.clap = clap
@@ -57,14 +66,13 @@ class FlowWorld:
         self.h = 1.0 / self.steps
         self.gen_seconds = float(config.GEN_SECONDS if seconds is None else seconds)
         self.T = max(2, int(round(self.gen_seconds * config.FRAME_RATE)))
-        self.threshold = float(config.JUDGE_THRESHOLD if threshold is None else threshold)
         self.noise_scale = float(config.NOISE_SCALE if noise_scale is None else noise_scale)
         self.step_grid = tuple(float(x) for x in step_grid)
 
         self.desc = desc.detach().float().to(self.device).reshape(-1)
-        self.lyrics = lyrics.detach().float().to(self.device).reshape(-1)
+        self.lyrics = str(lyrics or "")      # lyric text, never a CLAP vector
         self.has_lyrics = bool(has_lyrics)
-        self.cond = torch.cat([self.desc, self.lyrics])[None].to(self.device)
+        self.ctc = ctc
 
         self.codebook = codebook.to(self.device)
         self.proto_frames = int(self.codebook.meta.get("proto_frames", config.PROTO_FRAMES))
@@ -72,6 +80,24 @@ class FlowWorld:
         # action call would be wasteful even for a few dozen centers.
         p = self.codebook.protos.reshape(len(self.codebook), -1)
         self._proto_dir = F.normalize(p, dim=1)
+        # Potential minimum: the codebook mean latent, resampled to T.
+        self._mu_T = self._resample(self.codebook.mean_latent)
+
+        # CTC lyric timeline: the cached training alignment when the
+        # world replays a training song, else the text spread over the
+        # song with the mean durations learned by the codebook.
+        if lyric_ids is None and self.lyrics and self.codebook.token_offsets is not None:
+            lyric_ids = spread(tokenize(self.lyrics), self.proto_frames,
+                               self.codebook.token_durations)
+        self.lyric_ids = (np.asarray(lyric_ids, dtype=np.int16)
+                          if lyric_ids is not None else None)
+        if self.codebook.token_offsets is not None and self.lyric_ids is not None:
+            self._token_v = self.codebook.token_offset_sequence(
+                self.lyric_ids, self.proto_frames).to(self.device)
+            self._token_v_T = self._resample(self._token_v).to(self.device)
+        else:
+            self._token_v = None
+            self._token_v_T = None
 
         self.noise = None
         self.x = None
@@ -79,7 +105,27 @@ class FlowWorld:
         self.step_i = 0
         self.root_key = None
         self.last_sim = None
-        self._judge_cache: dict[tuple[int, int], tuple[int, int]] = {}
+        self.last_ctc = None
+
+    def _lyric_feats(self) -> list[float]:
+        """Six CTC progress features at the current Euler time."""
+        ids = self.lyric_ids
+        if ids is None or ids.size == 0:
+            return [0.0] * 6
+        f = int(round(min(1.0, max(0.0, self.t)) * (ids.size - 1)))
+        cur = int(ids[f])
+        nxt = int(ids[min(f + 1, ids.size - 1)])
+        prv = int(ids[max(f - 1, 0)])
+        lo = f
+        while lo > 0 and int(ids[lo - 1]) == cur:
+            lo -= 1
+        hi = f
+        while hi < ids.size - 1 and int(ids[hi + 1]) == cur:
+            hi += 1
+        run = (f - lo + 1) / max(1, hi - lo + 1)
+        pos = f / max(1, ids.size - 1)
+        return [max(cur, 0) / 32.0, max(nxt, 0) / 32.0, max(prv, 0) / 32.0,
+                pos, run, 0.0 if cur >= 0 else 1.0]
 
     # ------------------------------------------------------------ world
     def reset(self):
@@ -105,9 +151,8 @@ class FlowWorld:
             "x": self.x,
             "t": float(self.t),
             "step": int(self.step_i),
-            "cond": self.cond,
             "desc": self.desc,
-            "lyrics": self.lyrics,
+            "lyric_feats": self._lyric_feats(),
             "has_lyrics": self.has_lyrics,
             "noise": self.noise,
         }
@@ -129,6 +174,10 @@ class FlowWorld:
             return self._obs()
         proto = int(proto) % len(self.codebook)
         v = self._resample(self.codebook.protos[proto])
+        # CTC lyric condition: the velocity at each frame is the global
+        # prototype plus the offset of the character being sung there.
+        if self._token_v_T is not None:
+            v = v + self._token_v_T
         self.x = self.x + (self.h * float(step_scale)) * v
         self.t = min(1.0, self.t + self.h)
         self.step_i += 1
@@ -138,7 +187,7 @@ class FlowWorld:
     def _words(self, obs):
         vec = encoding.state_vector(
             obs["x"], obs["t"], obs["step"],
-            obs["desc"], obs["lyrics"], obs["has_lyrics"],
+            obs["desc"], obs["lyric_feats"], obs["has_lyrics"],
         )
         # Coarse bins: repeated states -> the exact-key dominance pop and
         # the Hamming triangle guard both have something to work with.
@@ -152,7 +201,7 @@ class FlowWorld:
         """64-bit sign fingerprint; the C triangle guard's metric."""
         vec = encoding.state_vector(
             obs["x"], obs["t"], obs["step"],
-            obs["desc"], obs["lyrics"], obs["has_lyrics"],
+            obs["desc"], obs["lyric_feats"], obs["has_lyrics"],
         )
         return encoding.state_word(encoding.quantize_vec(vec))
 
@@ -173,14 +222,28 @@ class FlowWorld:
         return (int(round(a0)), float(step_scale), int(round(branch)))
 
     # ------------------------------------------------------------ policy
-    def _proto_candidates(self, obs, top: int = 16):
+    def potential(self, obs) -> float:
+        """Codebook potential E(x) = ½·mean((x - μ)²).  Lower is better.
+
+        μ is the codebook mean latent (resampled to the song length);
+        -∇_x E = μ - x is the descent direction the prototype policy
+        follows.  No threshold: this is a value, not a gate.
+        """
+        return float(0.5 * ((obs["x"] - self._mu_T) ** 2).mean())
+
+    def _proto_candidates(self, obs, top: int | None = None):
+        """Rank every prototype by alignment with -∇E = μ - x.
+
+        No top-k cutoff: `top` only exists for callers that explicitly
+        want the single best prototype (argmax), never as a threshold.
+        """
         x_norm = F.interpolate(
             obs["x"][None].float(), size=self.proto_frames,
             mode="linear", align_corners=False)[0]
         target = (self.codebook.mean_latent - x_norm).reshape(-1)
         target = target / (target.norm() + 1e-8)
         sims = self._proto_dir @ target
-        k = min(top, len(self.codebook))
+        k = len(self.codebook) if top is None else min(top, len(self.codebook))
         return torch.topk(sims, k=k).indices.tolist()
 
     def actions(self, obs):
@@ -199,13 +262,26 @@ class FlowWorld:
 
     # ------------------------------------------------------------ judge
     def judge(self, obs):
+        """Halting is the goal.  No similarity threshold steers search.
+
+        Reaching t = 1 is the end of the flow: the path there is the
+        program.  Whether it *sounds* like the condition is a post-halt
+        IF (`if_scores`), reported after the program exists.
+        """
         if obs["t"] < 1.0 - 1e-6:
             return (0, 0)
         if not torch.isfinite(obs["x"]).all():
             return (0, 1)
-        k = self.key(obs)
-        if k in self._judge_cache:
-            return self._judge_cache[k]
+        return (1, 0)
+
+    def if_scores(self, obs):
+        """Post-halt player IF: (CLAP desc similarity, CTC lyric similarity).
+
+        These are continuous scores for reporting/comparison only; they
+        never gate the search.
+        """
+        if self.codec is None or self.clap is None:
+            return None, None
         T = obs["x"].shape[-1]
         W = min(config.JUDGE_FRAMES, T)
         if T <= W:
@@ -214,22 +290,19 @@ class FlowWorld:
             n = max(1, int(config.JUDGE_WINDOWS))
             starts = [int(round(s)) for s in np.linspace(0, T - W, n)]
         sims = []
+        ctc_sim = None
         with torch.no_grad():
             for st in starts:
                 seg = obs["x"][:, st:st + W]
                 wav = self.codec.decode_latent(seg[None])         # [1,1,T]
                 audio = self.clap.encode_audio(wav, sr=self.codec.sr)
-                sim_desc = float(self.clap.similarity(audio, self.desc[None])[0])
-                if self.has_lyrics:
-                    sim_lyr = float(self.clap.similarity(audio, self.lyrics[None])[0])
-                    sims.append(0.5 * (sim_desc + sim_lyr))
-                else:
-                    sims.append(sim_desc)
-        sim = float(sum(sims) / len(sims))
-        self.last_sim = sim
-        res = (int(sim >= self.threshold), 0)
-        self._judge_cache[k] = res
-        return res
+                sims.append(float(self.clap.similarity(audio, self.desc[None])[0]))
+            if self.has_lyrics and self.ctc is not None:
+                full = self.codec.decode_latent(obs["x"][None])
+                ctc_sim = float(self.ctc.score(full, self.codec.sr, self.lyrics))
+        self.last_sim = float(sum(sims) / len(sims))
+        self.last_ctc = ctc_sim
+        return self.last_sim, ctc_sim
 
     def final_audio(self, obs):
         with torch.no_grad():
@@ -246,19 +319,19 @@ def generate(
     steps: int | None = None,
     seconds: float | None = None,
     max_nodes: int | None = None,
-    threshold: float | None = None,
     seed: int = 0,
     device=None,
     out_path=None,
     tree_path=None,
+    ctc: LyricCtc | None = None,
 ) -> dict | None:
     """Description + lyrics -> the LIT denoising program -> full-song audio."""
-    desc_emb, lyr_emb = clap.encode_pair([text], [lyrics or ""])
+    desc_emb = clap.encode_text([text])
     has_lyrics = bool((lyrics or "").strip())
     world = FlowWorld(
-        codec, clap, desc_emb[0], lyr_emb[0], has_lyrics,
+        codec, clap, desc_emb[0], lyrics or "", has_lyrics,
         codebook=codebook, steps=steps, seconds=seconds, device=device,
-        threshold=threshold,
+        ctc=ctc,
     )
     torch.manual_seed(seed)
     model = LitWorld(world, seed=seed)
@@ -291,6 +364,9 @@ def generate(
             "action_hex": encoding.hex16(code),
         })
         obs = world.step(la)
+    # Player IF after halting: scores only, no threshold, no steering.
+    world.if_scores(obs)
+    final_potential = world.potential(obs)
     wav = world.final_audio(obs)
 
     saved = None
@@ -305,7 +381,9 @@ def generate(
         "path_len": len(path),
         "path_hex": path_hex,
         "stats": stats,
+        "potential": final_potential,
         "similarity": world.last_sim,
+        "ctc_similarity": world.last_ctc,
         "wav": saved,
         "tree": tree_saved,
         "root_key_hex": encoding.hex16(world.root_key[0]),

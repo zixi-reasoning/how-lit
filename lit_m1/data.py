@@ -171,20 +171,32 @@ def stream_items(dataset: str = config.HF_DATASET, limit: int | None = None,
         yield row
 
 
-def prepare_row(row, codec, clap, max_seconds: float = config.MAX_SECONDS) -> dict | None:
+def prepare_row(row, codec, clap, max_seconds: float = config.MAX_SECONDS,
+                ctc=None) -> dict | None:
     try:
         wav = clip_from_row(row, max_seconds=max_seconds)
         latent = codec.encode_latent(wav)[0].detach().cpu()       # [128,T]
         desc, lyrics, has = texts(row)
-        d, l = clap.encode_pair([desc], [lyrics])                 # [1,512] each
-        cond = torch.cat([d, l], dim=-1)[0].detach().cpu()        # [1024]
+        d = clap.encode_text([desc])[0].detach().cpu()            # [512]
+        # Lyrics never go through CLAP: the lyric path is the CTC
+        # alignment (one character token per 75 Hz frame).
+        lyric_ids = None
+        if ctc is not None and has:
+            try:
+                ids = ctc.align(wav, config.SR, lyrics,
+                                frames=int(latent.shape[-1]))
+                lyric_ids = torch.from_numpy(ids)
+            except Exception as exc:
+                tqdm.write(f"ctc align failed: {type(exc).__name__}: {exc}")
         return {
             "latent": latent,
-            "cond": cond,
-            "desc": d[0].detach().cpu(),
-            "lyrics": l[0].detach().cpu(),
+            "cond": torch.cat([d, torch.zeros_like(d)]).cpu(),
+            "desc": d,
+            "lyrics": torch.zeros_like(d),       # CLAP lyrics removed
             "has_lyrics": has,
             "text": desc,
+            "lyric_text": lyrics,
+            "lyric_ids": lyric_ids,
         }
     except Exception as exc:  # one bad row must not kill the stream
         tqdm.write(f"skip row: {type(exc).__name__}: {exc}")
@@ -196,7 +208,7 @@ class LatentCache:
     @staticmethod
     def build(dataset: str, out_dir, codec, clap, limit: int | None = None,
               shard_size: int = 16,
-              max_seconds: float = config.MAX_SECONDS) -> Path:
+              max_seconds: float = config.MAX_SECONDS, ctc=None) -> Path:
         out = Path(out_dir)
         out.mkdir(parents=True, exist_ok=True)
         items, shard, total = [], 0, 0
@@ -213,6 +225,8 @@ class LatentCache:
                 "lyrics": torch.stack([x["lyrics"] for x in items]),
                 "has_lyrics": [bool(x["has_lyrics"]) for x in items],
                 "text": [x["text"] for x in items],
+                "lyric_text": [x["lyric_text"] for x in items],
+                "lyric_ids": [x["lyric_ids"] for x in items],
             }
             torch.save(payload, out / f"shard_{shard:05d}.pt")
             tqdm.write(f"wrote {out / f'shard_{shard:05d}.pt'} ({len(items)} tracks)")
@@ -226,7 +240,8 @@ class LatentCache:
                 desc = str(row.get("description") or row.get("id") or "")
                 desc = " ".join(desc.split())[:56]
                 pbar.set_postfix_str(f"row {i} | {desc}", refresh=False)
-                item = prepare_row(row, codec, clap, max_seconds=max_seconds)
+                item = prepare_row(row, codec, clap, max_seconds=max_seconds,
+                                   ctc=ctc)
                 pbar.update(1)
                 if item is None:
                     continue
@@ -254,6 +269,10 @@ class LatentCache:
             "lyrics": torch.cat([p["lyrics"] for p in parts]),
             "has_lyrics": [h for p in parts for h in p["has_lyrics"]],
             "text": [t for p in parts for t in p["text"]],
+            "lyric_text": [t for p in parts
+                           for t in p.get("lyric_text", [""] * len(p["text"]))],
+            "lyric_ids": [x for p in parts
+                          for x in p.get("lyric_ids", [None] * len(p["text"]))],
         }
         return out
 
