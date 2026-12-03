@@ -1,0 +1,10 @@
+# The heavy stack (torch/torchaudio/transformers) is reused from the system
+# environment via `python3 -m venv --system-site-packages`.
+encodec>=0.1.1
+open_clip_torch>=4.2.1
+numpy>=1.24
+soundfile>=0.12
+librosa>=0.10
+pandas>=2.0
+tqdm>=4.65
+pyyaml>=6.0
