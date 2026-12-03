@@ -2,7 +2,7 @@
 .venv/
 __pycache__/
 *.pyc
-data/cache/
+data/
 outputs/
 third_party/
 *.so
@@ -11,4 +11,4 @@ third_party/
 *.pt
 *.npz
 *.progress
-checkpoints/trees/
+checkpoints/

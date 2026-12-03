@@ -1,130 +1,68 @@
 # LIT-M1
 
-One-shot, non-autoregressive text-to-full-song.  **Pink noise** goes
-through an Euler flow matching ODE to a full-song EnCodec latent; the LIT
-search operator searches the denoising equation (residual center + step)
-at every Euler step.  **CLAP2 encodes the description; lyrics go through
-a CTC character model**, never through CLAP.  There are **no
-thresholds**: the codebook is the potential (`E = ½‖x-μ‖²`), Euler
-integrates its descent to `t = 1`, and halting is the goal.  CLAP/CTC
-similarities are a post-halt player IF, not a gate.
+最基础的流匹配 + LIT 世界模型算子。数据是 **CLAPv2/MusicCaps**
+（HF 流式），每条 = 10 秒音乐 clip + 人工 `caption` 描述。
 
-## What is ours, what is mature
+    x0 ~ 粉噪(128 × T)        # 源
+    x1                        # EnCodec latent
+    v  = x1 - x0              # 流匹配目标
+    x  ← x + h · v            # 纯欧拉，t → 1
 
-| Part | Role | Source |
-|---|---|---|
-| EnCodec 24 kHz | audio representation / decoder | Facebook (mature) |
-| CLAP2-small | description embedding | LAION (mature) |
-| wav2vec2-960h CTC | lyric alignment + lyric IF | PyTorch (mature) |
-| `Reubencf/fma-labeled` | streamed audio + description + lyrics | HF (mature) |
-| **residual codebook** | 1 main + 15 residual centers (16 total; --protos 32/64), no clustering; the potential | **original core** |
-| **LIT strategy search** | searches center / step / branch at every Euler step | **original** |
+训练就是直接回归（0 步欧拉）：速度场是 `v` 在描述条件下的均值——
+全局一条场、每条描述一条场。没有码本、残差中心、CTC、流式上下文、
+自举。
 
-The flow is a single ODE integration (one-shot) over the **full song**:
-no autoregression, no 5 s crop, no frame-boundary tofu.  The velocity
-field is a residual codebook built from full-song data pairs; the LIT
-tree stores `(state key, velocity action, next state key)`.  The path to
-a goal is a numerical solution of the denoising equation; the final
-latent is decoded once by EnCodec.  **No neural network is used.**
+推理是 LIT 算子：`FlowWorld` 把描述场 / 全局场作为 action，标准欧拉步，
+从粉噪根搜索到 `t = 1` 停机；路径就是程序，回放解码。CLAP 相似度只在
+停机后作为 IF 报告，不参与搜索。
 
-## Quickstart
+## 数据
+
+`CLAPv2/MusicCaps`：5352 条 10 秒音乐 clip + 人工 `caption`，10 个
+parquet shard，共 9.8 GB。`datasets` 流式读取；`--limit` 控制先看多少条。
+`build` 直接 `datasets.load_dataset(..., streaming=True)` 默认流式，不整盘
+下载。国内直连超时就加 `--hf-endpoint https://hf-mirror.com`。
+
+## 构建速度场
 
 ```sh
-cd LIT-M1
-bash scripts/setup.sh              # local .venv (reuses system torch)
-.venv/bin/python scripts/smoke.py  # no FMA download needed
+cd /root/LIT-M1
+source /etc/network_turbo 2>/dev/null
+
+HF_HUB_ETAG_TIMEOUT=60 HF_HUB_DOWNLOAD_TIMEOUT=300 \
+  .venv/bin/python scripts/flow_match.py build \
+    --limit 500 --device cuda
 ```
 
-## Training
+- 每条 clip：解码 PCM → EnCodec latent `x1` → `x0` 粉噪 → `v = x1 - x0`
+  → 时间归一到 `PROTO_FRAMES`（20 s）→ 累加到全局场和该 `caption` 描述场
+  （FMA 的 tags/genres 仍在，作为备用数据源）。
+- 保存 `checkpoints/flow_fields.pt`；`--save-every N` 可每 N 首快照。
+- `--limit 0` 表示读全部 5352 条（9.8 GB）；每条 caption 一个场，
+  全量 `flow_fields.pt` 约 4 GB，先 `--limit 500`（约 0.4 GB）就够跑通。
 
-The complete pipeline is `lit_m1/train.py` (no neural network, no JSON;
-**model artifacts are safetensors**):
+## 生成
 
 ```sh
-# data -> residual codebook -> LIT tree, one run
-.venv/bin/python lit_m1/train.py --stage all --limit 300 --rebuild
-
-# or stage by stage
-.venv/bin/python lit_m1/train.py --stage data     --limit 300 --rebuild
-.venv/bin/python lit_m1/train.py --stage codebook  # checkpoints/m1_codebook.safetensors
-.venv/bin/python lit_m1/train.py --stage tree      # checkpoints/trees/m1_<16hex>.safetensors
+.venv/bin/python scripts/flow_match.py gen \
+  --text "classical piano" --seconds 30 --device cuda \
+  --out outputs/classical30.wav
 ```
 
-- Codebook: 16 centers (1 main + 15 residuals; `--protos 32/64` if wanted), `checkpoints/m1_codebook.safetensors`.
-- LIT tree: one C session per training song, `checkpoints/trees/m1_<16hex>.safetensors`.
-- The latent cache under `data/cache/` is internal `.pt` data; the model
-  artifacts are safetensors, and no JSON checkpoint is written.
+- 文本提示走 CLAP，选最近的描述速度场（无阈值）；CLAP 相似度只在停机后
+  报告。
+- `FlowWorld` 暴露 [描述场, 全局场] 两个 action；每步标准欧拉
+  `x ← x + h·v`，LIT 搜索到 `t=1` 停机；路径就是欧拉程序，回放、解码。
+- `--steps 32`（`EULER_STEPS`）；`--max-nodes` 是搜索预算；没有路径就
+  如实返回，不编动作。
 
-The dataset has **two condition texts per track**: `description` and
-`lyrics`.  They take different paths: the description is a CLAP2 text
-embedding; the lyrics are a **CTC character sequence** (wav2vec2-960h),
-forced-aligned to the training audio and spread over the song by mean
-durations at inference.  The codebook learns one velocity offset per
-lyric token, so the flow is conditioned on which character is being sung
-at each frame.  Lyrics never enter CLAP.
+## 检查点
 
-Generate with two separate conditions (tree saved as safetensors, no JSON):
+- `checkpoints/flow_fields.pt` — `{"global": 128×1500, "text": {desc:
+  {"v": 128×1500, "emb": 512, "count"}}, "proto_frames": 1500}`
 
-```sh
-.venv/bin/python lit_m1/generate.py \
-    --ckpt checkpoints/m1_codebook.safetensors \
-    --text "warm lo-fi hip hop with vinyl crackle and mellow piano" \
-    --lyrics "late night, the city hums, I leave the porch light on" \
-    --seconds 180 --out outputs/m1.wav
-# -> outputs/m1.wav + outputs/m1.safetensors (the session tree)
-```
+## 目录
 
-## Architecture
-
-```
-description ──CLAP2──► desc[512] ───────────────┐
-lyrics ──CTC align──► token per 75 Hz frame ──► per-token velocity offsets
-                                                 v
-pink noise x0 ──Euler flow──► x1[128,T] ──EnCodec──► full song
-                    ^                (T = full length)
-                    │ residual center + step scale + CTC offset
-              LIT search tree (the denoising equation)
-                    │
-              halt at t=1; IF (after halting): CLAP desc · CTC lyrics
-```
-
-- State: 64 u64 slots (full-song EnCodec latent summary + Euler time +
-  step + description summary + CTC lyric progress); the key is one
-  64-bit value printed as **16 hex digits**.
-- Action: residual center (1 main + 15 residuals = 16 by default) + step
-  scale, packed into one u64 and printed as **16 hex digits**; the
-  operator sees only `lit_key` + `lit_action`.
-- Potential: `E(x) = ½·mean((x - μ)²)`, μ = codebook mean latent;
-  `-∇E = μ - x` is the prototype ranking direction.  Euler integrates
-  the descent to `t = 1`; halting is the goal, no threshold.
-- Transition: one Euler step with the chosen residual center plus the
-  per-frame CTC token offset, resampled to the full-song length.
-- IF (post-halt, never gates search): CLAP cosine between the generated
-  audio and the description, and CTC character similarity between the
-  CTC decode and the lyrics.
-- Open set: the tree samples one new center/step action per expansion;
-  the **C operator** applies the Hamming triangle guard and the
-  exact-key dominance pop (no Python ruler).
-
-## Limits
-
-- CLAP2 text is English-only; long lyrics are truncated by the CTC
-  tokenizer (characters are dropped if outside the 29-symbol set).  The
-  dataset provides lyrics as a second condition, so the flow can learn
-  vocal-like audio, but intelligible singing depends on the alignments
-  and the tiny velocity table; a dedicated singing CTC model would
-  improve it.
-- The HF dataset is streamed (`datasets` streaming); latent caching walks
-  the stream once and writes shards of **full songs**.  Use a small
-  `--limit` first; the default build wants at least as many tracks as
-  residual threads (`--protos`) so they are distinct.
-- Tracks are capped at `MAX_SECONDS` (240 s) only to bound memory; there
-  is no 5 s crop.
-- CLAP was trained on clips up to ~30 s, so the judge averages 30 s
-  windows over the full song; long-range structure beyond the windows is
-  not directly judged.
-- This is a small research prototype, not a production text-to-music
-  model.  Quality depends on the residual codebook and the streamed
-  subset.
-- The product tree `lit_operator/` stays C-only; this project is a host
-  under `sandbox/` and is not part of the product tree.
+- `scripts/flow_match.py` —— `build`（流式 FMA → 速度场）+ `gen`（算子搜索 → wav）
+- `lit_m1/` —— FMA 流式解码、EnCodec、CLAP、16-hex 编码、粉噪、配置
+- `lit_operator/` —— LIT C 核心与 `lit_world.py` 绑定（世界模型算子）
