@@ -69,9 +69,8 @@ https://zixi-reasoning.github.io/how-lit/
 
 ## 参与贡献
 
-- 如果你发现了一些问题，可以提 Issue 进行反馈；如果提完没有人回复，可以联系[保姆团队](https://github.com/datawhalechina/DOPMC/blob/main/OP.md)的同学跟进~
-- 如果你想参与贡献本项目，可以提 Pull Request；如果提完没有人回复，可以联系[保姆团队](https://github.com/datawhalechina/DOPMC/blob/main/OP.md)的同学跟进~
-- 如果你对 Datawhale 很感兴趣并想要发起一个新的项目，请按照[Datawhale开源项目指南](https://github.com/datawhalechina/DOPMC/blob/main/GUIDE.md)进行操作即可~
+- 如果你发现了一些问题，可以提 Issue 反馈。
+- 如果你想参与贡献本项目，可以提 Pull Request。
 
 
 ## LICENSE

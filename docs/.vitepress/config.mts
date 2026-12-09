@@ -7,12 +7,10 @@ export default defineConfig({
   title: '打字球',
   description: '怎么办？先动手！人工智能计算科学时代的经济乐高说明书',
   base: `/${repo}/`,
-  head: [['link', { rel: 'icon', href: '/datawhale-logo.png' }]],
   markdown: {
     math: true
   },
   themeConfig: {
-    logo: '/datawhale-logo.png',
     nav: [
       { text: '目录', link: '/contents' },
       { text: '前言', link: '/preface/' },

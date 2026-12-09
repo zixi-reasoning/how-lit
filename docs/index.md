@@ -5,9 +5,6 @@ hero:
   name: "打字球"
   text: "怎么办？先动手！"
   tagline: 人工智能计算科学时代的经济乐高说明书
-  image:
-    src: /datawhale-logo.png
-    alt: Datawhale
   actions:
     - theme: brand
       text: 开始阅读
