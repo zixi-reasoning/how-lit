@@ -63,6 +63,7 @@
 
 - [导览](/appendix/)
 - [配套资源](/appendix/resources)
+- [食谱](/appendix/cookbook)
 - [打字球拟态算法说明书](/appendix/mimic)
 - [数据接口](/appendix/api)
 - [多球交互](/appendix/interaction)

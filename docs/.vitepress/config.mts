@@ -5,7 +5,7 @@ const repo = 'how-lit'
 export default defineConfig({
   lang: 'zh-CN',
   title: '打字球',
-  description: '怎么办？先动手！人工智能计算科学时代的经济乐高说明书',
+  description: '计算、经济与人类决策：怎么办？先动手！',
   base: `/${repo}/`,
   markdown: {
     math: true
@@ -77,6 +77,7 @@ export default defineConfig({
             items: [
               { text: '导览', link: '/appendix/' },
               { text: '配套资源', link: '/appendix/resources' },
+              { text: '食谱', link: '/appendix/cookbook' },
               { text: '打字球拟态算法说明书', link: '/appendix/mimic' },
               { text: '数据接口', link: '/appendix/api' },
               { text: '多球交互', link: '/appendix/interaction' },

@@ -3,8 +3,8 @@ layout: home
 
 hero:
   name: "打字球"
-  text: "怎么办？先动手！"
-  tagline: 人工智能计算科学时代的经济乐高说明书
+  text: "计算、经济与人类决策"
+  tagline: 怎么办？先动手！
   actions:
     - theme: brand
       text: 开始阅读

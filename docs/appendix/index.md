@@ -13,6 +13,7 @@
 | C 多球交互 | 人给球发动作，球给球发动作；同步 tick；反事实 | [多球交互](/appendix/interaction) |
 | D 数学附录 | 真值表与状态空间、波兰数学的不动点、Leontief 逆、比较优势、再生产、匹配、softmax、反事实、算子球 | [数学附录](/appendix/math) |
 | E 配套资源 | 数据、脚本、图与全部地址；正文只说“见配套资源” | [配套资源](/appendix/resources) |
+| F 食谱 | 脑电与音乐的材料、处理、模型参数；六个经济议题的配方 | [食谱](/appendix/cookbook) |
 
 ## 怎么用
 
