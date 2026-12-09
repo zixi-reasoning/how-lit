@@ -1,0 +1,97 @@
+import { defineConfig } from 'vitepress'
+
+const repo = 'how-lit'
+
+export default defineConfig({
+  lang: 'zh-CN',
+  title: '怎么办？',
+  description: '人工智能时代、计算科学时代的经济学乐高说明书',
+  base: `/${repo}/`,
+  head: [['link', { rel: 'icon', href: '/datawhale-logo.png' }]],
+  markdown: {
+    math: true
+  },
+  themeConfig: {
+    logo: '/datawhale-logo.png',
+    nav: [
+      { text: '目录', link: '/contents' },
+      { text: '前言', link: '/preface/' },
+      { text: '数据接口', link: '/appendix/api' },
+      { text: 'GitHub', link: `https://github.com/zixi-reasoning/${repo}` }
+    ],
+    search: {
+      provider: 'local',
+      options: {
+        translations: {
+          button: {
+            buttonText: '搜索文档',
+            buttonAriaLabel: '搜索文档'
+          },
+          modal: {
+            noResultsText: '无法找到相关结果',
+            resetButtonTitle: '清除查询条件',
+            footer: {
+              selectText: '选择',
+              navigateText: '切换'
+            }
+          }
+        }
+      }
+    },
+    sidebar: [
+      {
+        items: [
+          { text: '目录', link: '/contents' },
+          { text: '前言', link: '/preface/' },
+          {
+            text: '第一部 政治经济学',
+            items: [
+              { text: '导言', link: '/chapter1/' },
+              { text: '斯密：制针厂', link: '/chapter1/smith/' },
+              { text: '李嘉图：比较优势', link: '/chapter1/ricardo/' },
+              { text: '马克思：再生产', link: '/chapter1/marx/' },
+              { text: '计算争论：市场与计划', link: '/chapter1/calculation/' }
+            ]
+          },
+          { text: '第二部 微观', link: '/chapter2/' },
+          { text: '第三部 宏观', link: '/chapter3/' },
+          { text: '第四部 博弈论与机制设计', link: '/chapter4/' },
+          { text: '第五部 打字球', link: '/chapter5/' },
+          {
+            text: '终章 实战与算子',
+            items: [
+              { text: '导览', link: '/final/' },
+              { text: '电影与文化产业', link: '/final/film/' },
+              { text: 'AI 与算力', link: '/final/ai/' },
+              { text: '就业与失业', link: '/final/jobs/' },
+              { text: '科技市场与算力霸权', link: '/final/tech/' },
+              { text: '教育与文化资本', link: '/final/education/' },
+              { text: '文化传播与两党政治', link: '/final/media/' },
+              { text: '多球与反事实', link: '/final/multiball/' },
+              { text: '算子讲解', link: '/final/operator/' }
+            ]
+          },
+          {
+            text: '附录卷',
+            items: [
+              { text: '导览', link: '/appendix/' },
+              { text: '打字球拟态算法说明书', link: '/appendix/mimic' },
+              { text: '数据接口', link: '/appendix/api' },
+              { text: '多球交互', link: '/appendix/interaction' }
+            ]
+          },
+        ]
+      }
+    ],
+    socialLinks: [
+      { icon: 'github', link: `https://github.com/zixi-reasoning/${repo}` }
+    ],
+    editLink: {
+      pattern: `https://github.com/zixi-reasoning/${repo}/blob/main/docs/:path`
+    },
+    footer: {
+      message: '本作品采用 CC BY-NC-SA 4.0 许可协议',
+      copyright: '© 2026 李籽溪'
+    }
+  }
+})

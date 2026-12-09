@@ -12,3 +12,7 @@ third_party/
 *.npz
 *.progress
 checkpoints/
+node_modules/
+docs/.vitepress/dist
+docs/.vitepress/cache
+PLAN.md

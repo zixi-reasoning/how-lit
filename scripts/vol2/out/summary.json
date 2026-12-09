@@ -1,0 +1,83 @@
+{
+  "start": 1700,
+  "end": 1913,
+  "n_years": 214,
+  "missing_values": 0,
+  "columns": [
+    "year",
+    "weekly_earnings_gbp",
+    "cpi_2015",
+    "wheat_s_per_bu",
+    "wheat_gbp_per_bu",
+    "real_wheat_2015_gbp_per_bu",
+    "real_wheat_idx_1700",
+    "wheat_wage_bu_per_week",
+    "dlog_real_wheat_pct",
+    "dlog_wheat_wage_pct"
+  ],
+  "periods": {
+    "1700-1799": {
+      "start": 1700,
+      "end": 1799,
+      "n_years": 100,
+      "wheat_s_per_bu": 4.6347,
+      "real_wheat_idx_1700": 109.9344,
+      "weekly_earnings_shillings": 5.4091,
+      "wheat_wage_bu_per_week": 1.2238,
+      "price_vol_pct": 14.375,
+      "wage_vol_pct": 18.602
+    },
+    "1800-1845": {
+      "start": 1800,
+      "end": 1845,
+      "n_years": 46,
+      "wheat_s_per_bu": 8.6101,
+      "real_wheat_idx_1700": 114.8979,
+      "weekly_earnings_shillings": 10.5149,
+      "wheat_wage_bu_per_week": 1.2961,
+      "price_vol_pct": 12.1078,
+      "wage_vol_pct": 17.389
+    },
+    "1846-1870": {
+      "start": 1846,
+      "end": 1870,
+      "n_years": 25,
+      "wheat_s_per_bu": 6.3842,
+      "real_wheat_idx_1700": 92.2585,
+      "weekly_earnings_shillings": 11.9961,
+      "wheat_wage_bu_per_week": 1.9441,
+      "price_vol_pct": 12.1635,
+      "wage_vol_pct": 15.6905
+    },
+    "1871-1913": {
+      "start": 1871,
+      "end": 1913,
+      "n_years": 43,
+      "wheat_s_per_bu": 4.3643,
+      "real_wheat_idx_1700": 66.7066,
+      "weekly_earnings_shillings": 16.7598,
+      "wheat_wage_bu_per_week": 4.1527,
+      "price_vol_pct": 10.5217,
+      "wage_vol_pct": 10.9005
+    }
+  },
+  "wheat_wage_min": {
+    "year": 1710,
+    "value": 0.628
+  },
+  "wheat_wage_max": {
+    "year": 1894,
+    "value": 5.9438
+  },
+  "first_year": {
+    "wheat_s_per_bu": 4.2565,
+    "real_wheat_idx_1700": 100.0,
+    "wheat_wage_bu_per_week": 1.0326
+  },
+  "last_year": {
+    "wheat_s_per_bu": 3.8396,
+    "real_wheat_idx_1700": 56.1872,
+    "wheat_wage_bu_per_week": 5.4043
+  },
+  "corr_log_real_wheat_log_wheat_wage": -0.959
+}

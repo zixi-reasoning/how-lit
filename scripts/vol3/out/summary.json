@@ -1,0 +1,256 @@
+{
+  "access_date": "2026-12-09",
+  "uk_file": "data/uk_1920_1940.csv",
+  "us_file": "data/us_1929_1940.csv",
+  "observations": 21,
+  "mpc_1921_1939": {
+    "intercept": 328.7707772636245,
+    "slope": 0.47951172933685987,
+    "se_slope": 0.07685814315297414,
+    "r2": 0.6960166209825253,
+    "n": 19.0,
+    "multiplier": 1.9212728823378225
+  },
+  "okun_1921_1939": {
+    "intercept": 1.3887692754687577,
+    "slope": -0.6286552312007274,
+    "se_slope": 0.07073649987553872,
+    "r2": 0.82288674861809,
+    "n": 19.0
+  },
+  "mpc_1921_1940": {
+    "intercept": 743.4484520020345,
+    "slope": 0.13788739737228167,
+    "se_slope": 0.14599872924838492,
+    "r2": 0.047214317322055055,
+    "n": 20.0,
+    "multiplier": 1.1599412848762458
+  },
+  "mpc_1922_1939": {
+    "intercept": 1283.5434963558746,
+    "slope": 0.35893981151371146,
+    "se_slope": 0.09302013335057602,
+    "r2": 0.48202994325913673,
+    "n": 18.0,
+    "multiplier": 1.559915929830649
+  },
+  "changes": {
+    "1929_1932": {
+      "real_gdp_pct": -5.333333333333357,
+      "unemployment_pp": 8.203797393414938,
+      "real_m4_pct": 13.151507995924462,
+      "bank_rate_pp": -2.493158170521746,
+      "gov_share_pp": 1.03787923426162
+    },
+    "1932_1937": {
+      "real_gdp_pct": 22.944116310767892,
+      "unemployment_pp": -7.690733974455247,
+      "real_gov_pct": 39.563784949691126,
+      "real_m4_pct": 23.835723141985522,
+      "gov_share_pp": 1.5345753597482332
+    },
+    "1937_1940": {
+      "real_gdp_pct": 15.650406504065062,
+      "unemployment_pp": -4.7058274107803895,
+      "gov_share_pp": 32.37240342533476
+    }
+  },
+  "fiscal_arithmetic": {
+    "delta_g_share_of_1932_gdp": 0.04491293558801256,
+    "multiplier": 1.9212728823378225,
+    "contribution_share_of_1932_gdp": 0.08629000521143386,
+    "actual_recovery_share": 0.22944116310767892,
+    "share_of_recovery": 0.3760877256838919
+  },
+  "selected_years": [
+    {
+      "year": 1920,
+      "rgdp_index_1929": 87.03,
+      "unemployment_pct": 1.95,
+      "gov_share_pct": 9.11,
+      "gov_real_index_1929": 76.87,
+      "m4_real_index_1929": 72.75,
+      "bank_rate_pct": 6.71
+    },
+    {
+      "year": 1921,
+      "rgdp_index_1929": 78.58,
+      "unemployment_pct": 11.02,
+      "gov_share_pct": 11.07,
+      "gov_real_index_1929": 84.32,
+      "m4_real_index_1929": 79.01,
+      "bank_rate_pct": 6.09
+    },
+    {
+      "year": 1922,
+      "rgdp_index_1929": 82.75,
+      "unemployment_pct": 9.68,
+      "gov_share_pct": 10.86,
+      "gov_real_index_1929": 87.1,
+      "m4_real_index_1929": 84.69,
+      "bank_rate_pct": 3.69
+    },
+    {
+      "year": 1923,
+      "rgdp_index_1929": 85.2,
+      "unemployment_pct": 7.99,
+      "gov_share_pct": 10.33,
+      "gov_real_index_1929": 85.33,
+      "m4_real_index_1929": 86.12,
+      "bank_rate_pct": 3.49
+    },
+    {
+      "year": 1924,
+      "rgdp_index_1929": 89.23,
+      "unemployment_pct": 7.12,
+      "gov_share_pct": 10.14,
+      "gov_real_index_1929": 87.73,
+      "m4_real_index_1929": 88.04,
+      "bank_rate_pct": 4.0
+    },
+    {
+      "year": 1925,
+      "rgdp_index_1929": 92.37,
+      "unemployment_pct": 7.76,
+      "gov_share_pct": 10.17,
+      "gov_real_index_1929": 91.05,
+      "m4_real_index_1929": 88.2,
+      "bank_rate_pct": 4.58
+    },
+    {
+      "year": 1926,
+      "rgdp_index_1929": 89.48,
+      "unemployment_pct": 8.67,
+      "gov_share_pct": 10.74,
+      "gov_real_index_1929": 93.21,
+      "m4_real_index_1929": 89.02,
+      "bank_rate_pct": 5.0
+    },
+    {
+      "year": 1927,
+      "rgdp_index_1929": 96.37,
+      "unemployment_pct": 6.71,
+      "gov_share_pct": 10.23,
+      "gov_real_index_1929": 95.59,
+      "m4_real_index_1929": 92.87,
+      "bank_rate_pct": 4.65
+    },
+    {
+      "year": 1928,
+      "rgdp_index_1929": 97.23,
+      "unemployment_pct": 7.43,
+      "gov_share_pct": 10.28,
+      "gov_real_index_1929": 96.9,
+      "m4_real_index_1929": 96.58,
+      "bank_rate_pct": 4.5
+    },
+    {
+      "year": 1929,
+      "rgdp_index_1929": 100.0,
+      "unemployment_pct": 7.18,
+      "gov_share_pct": 10.31,
+      "gov_real_index_1929": 100.0,
+      "m4_real_index_1929": 100.0,
+      "bank_rate_pct": 5.5
+    },
+    {
+      "year": 1930,
+      "rgdp_index_1929": 99.2,
+      "unemployment_pct": 11.1,
+      "gov_share_pct": 10.68,
+      "gov_real_index_1929": 102.71,
+      "m4_real_index_1929": 103.13,
+      "bank_rate_pct": 3.41
+    },
+    {
+      "year": 1931,
+      "rgdp_index_1929": 94.6,
+      "unemployment_pct": 14.88,
+      "gov_share_pct": 11.42,
+      "gov_real_index_1929": 104.71,
+      "m4_real_index_1929": 105.4,
+      "bank_rate_pct": 3.97
+    },
+    {
+      "year": 1932,
+      "rgdp_index_1929": 94.67,
+      "unemployment_pct": 15.39,
+      "gov_share_pct": 11.35,
+      "gov_real_index_1929": 104.19,
+      "m4_real_index_1929": 113.15,
+      "bank_rate_pct": 3.0
+    },
+    {
+      "year": 1933,
+      "rgdp_index_1929": 97.68,
+      "unemployment_pct": 13.93,
+      "gov_share_pct": 11.13,
+      "gov_real_index_1929": 105.37,
+      "m4_real_index_1929": 122.88,
+      "bank_rate_pct": 2.0
+    },
+    {
+      "year": 1934,
+      "rgdp_index_1929": 103.51,
+      "unemployment_pct": 11.73,
+      "gov_share_pct": 10.98,
+      "gov_real_index_1929": 110.21,
+      "m4_real_index_1929": 123.21,
+      "bank_rate_pct": 2.0
+    },
+    {
+      "year": 1935,
+      "rgdp_index_1929": 107.33,
+      "unemployment_pct": 10.87,
+      "gov_share_pct": 11.38,
+      "gov_real_index_1929": 118.45,
+      "m4_real_index_1929": 130.33,
+      "bank_rate_pct": 2.0
+    },
+    {
+      "year": 1936,
+      "rgdp_index_1929": 112.45,
+      "unemployment_pct": 9.25,
+      "gov_share_pct": 11.98,
+      "gov_real_index_1929": 130.57,
+      "m4_real_index_1929": 138.52,
+      "bank_rate_pct": 2.0
+    },
+    {
+      "year": 1937,
+      "rgdp_index_1929": 116.39,
+      "unemployment_pct": 7.7,
+      "gov_share_pct": 12.89,
+      "gov_real_index_1929": 145.42,
+      "m4_real_index_1929": 140.12,
+      "bank_rate_pct": 2.0
+    },
+    {
+      "year": 1938,
+      "rgdp_index_1929": 117.29,
+      "unemployment_pct": 9.2,
+      "gov_share_pct": 15.12,
+      "gov_real_index_1929": 171.98,
+      "m4_real_index_1929": 138.4,
+      "bank_rate_pct": 2.0
+    },
+    {
+      "year": 1939,
+      "rgdp_index_1929": 122.45,
+      "unemployment_pct": 5.68,
+      "gov_share_pct": 22.2,
+      "gov_real_index_1929": 263.52,
+      "m4_real_index_1929": 135.22,
+      "bank_rate_pct": 2.27
+    },
+    {
+      "year": 1940,
+      "rgdp_index_1929": 134.6,
+      "unemployment_pct": 2.99,
+      "gov_share_pct": 45.26,
+      "gov_real_index_1929": 590.64,
+      "m4_real_index_1929": 132.11,
+      "bank_rate_pct": 2.0
+    }
+  ]
+}

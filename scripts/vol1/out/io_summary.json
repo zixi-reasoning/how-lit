@@ -1,0 +1,43 @@
+{
+  "access_date": "2026-12-09",
+  "source": "ONS UK Input-Output Analytical Tables 2019, product by product",
+  "n_products": 105,
+  "nnz": 7919,
+  "density": 0.7182766439909297,
+  "column_nnz_min": 0,
+  "column_nnz_mean": 75.41904761904762,
+  "column_nnz_max": 103,
+  "spectral_radius_A": 0.5227420386978732,
+  "output_total_million_gbp": 3824433.0,
+  "intermediate_total_million_gbp": 1456034.0,
+  "final_demand_total_million_gbp": 2368399.0,
+  "n_sectors_10": 10,
+  "plan_steps_1e6": 17,
+  "market_steps_1e6": 17,
+  "plan_messages": 11235,
+  "market_messages": 1785,
+  "plan_messages_10": 120,
+  "market_messages_10": 170,
+  "plan_fixed_point_max_rel_error": 2.371001977338984e-09,
+  "market_fixed_point_max_rel_error": 2.6823331184797897e-09,
+  "plan_hist_first_last": [
+    0.9829528490830386,
+    5.52676336551577e-09
+  ],
+  "market_hist_first_last": [
+    1.0041079267787782,
+    6.252272969011024e-09
+  ],
+  "sector_output_share": [
+    0.008291686636947229,
+    0.052560471055447956,
+    0.024340863076958076,
+    0.010836377575447132,
+    0.029099215491551297,
+    0.0574357035408909,
+    0.011564328620739335,
+    0.08805357552348285,
+    0.24226676215794607,
+    0.4755510163205892
+  ]
+}

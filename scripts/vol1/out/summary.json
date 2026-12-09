@@ -1,0 +1,93 @@
+{
+  "access_date": "2026-12-09",
+  "smith": {
+    "years": [
+      1700,
+      1800
+    ],
+    "n_years": 101,
+    "wheat_first_last": [
+      4.25652798086735,
+      13.8022916662625
+    ],
+    "wheat_change_pct": 224.26173934019377,
+    "bushels_per_day_wage_first_last": [
+      0.1882332595593504,
+      0.10766753450427971
+    ],
+    "bushels_change_pct": -42.80100405405142,
+    "population_first_last_m": [
+      5.509557839262186,
+      8.722434327936732
+    ],
+    "population_change_pct": 58.314597693828716,
+    "wheat_peak": {
+      "year": 1800,
+      "value": 13.8022916662625
+    },
+    "wage_peak": {
+      "year": 1800,
+      "value": 17.8327045705854
+    }
+  },
+  "ricardo": {
+    "years": [
+      1770,
+      1820
+    ],
+    "n_years": 51,
+    "wheat_1770_1815": [
+      4.66899012045875,
+      7.9519791662625
+    ],
+    "wheat_change_pct_1770_1815": 70.31475674832188,
+    "rent_share_1770_1815": [
+      18.49473404193188,
+      12.373582322035052
+    ],
+    "rent_share_1820": 11.195111187912216,
+    "bushels_1770_1815": [
+      0.20697084461651252,
+      0.2393507110691421
+    ],
+    "bushels_change_pct_1770_1815": 15.644651067943816,
+    "wheat_peak": {
+      "year": 1812,
+      "value": 15.338125
+    },
+    "rent_share_peak": {
+      "year": 1775,
+      "value": 18.939105836306094
+    }
+  },
+  "marx": {
+    "years": [
+      1856,
+      1900
+    ],
+    "n_years": 45,
+    "real_earnings_first_last": [
+      56.68600393132502,
+      100.0
+    ],
+    "real_earnings_change_pct": 76.41038892272209,
+    "weekly_hours_first_last": [
+      63.426590617367616,
+      56.73366930710081
+    ],
+    "weekly_hours_change_pct": -10.552232502363346,
+    "output_per_worker_first_last": [
+      6350.323632509996,
+      10653.745085159246
+    ],
+    "output_per_worker_change_pct": 67.7669627830968,
+    "output_per_hour_first_last": [
+      1.9254008000244036,
+      3.6112544046308765
+    ],
+    "output_per_hour_change_pct": 87.55858024911518,
+    "output_per_worker_cagr_pct": 1.1828631991363414,
+    "real_earnings_cagr_pct": 1.2984550445978904,
+    "output_per_hour_cagr_pct": 1.439630279045656
+  }
+}

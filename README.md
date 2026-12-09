@@ -1,68 +1,70 @@
-# LIT-M1
+<h1 align="center"> 怎么办？先动手！ </h1>
 
-最基础的流匹配 + LIT 世界模型算子。数据是 **CLAPv2/MusicCaps**
-（HF 流式），每条 = 10 秒音乐 clip + 人工 `caption` 描述。
+<p align="center">人工智能时代、计算科学时代的经济学乐高说明书！</p>
 
-    x0 ~ 粉噪(128 × T)        # 源
-    x1                        # EnCodec latent
-    v  = x1 - x0              # 流匹配目标
-    x  ← x + h · v            # 纯欧拉，t → 1
+经济学不是从定义开始的，是从人怎么过日子开始的。斯密在格拉斯哥看制针厂，马克思在伦敦读工厂视察员的报告，凯恩斯在战后算英国的债务——每一个时代的人，都在用自己的日子回答同一个问题：一个社会怎么组织它的生产、分配和再生产。
 
-训练就是直接回归（0 步欧拉）：速度场是 `v` 在描述条件下的均值——
-全局一条场、每条描述一条场。没有码本、残差中心、CTC、流式上下文、
-自举。
+计算科学不是经济学的工具箱，而是它的语法。
 
-推理是 LIT 算子：`FlowWorld` 把描述场 / 全局场作为 action，标准欧拉步，
-从粉噪根搜索到 `t = 1` 停机；路径就是程序，回放解码。CLAP 相似度只在
-停机后作为 IF 报告，不参与搜索。
+用计算解构经济学的人不少；把经济学拆成乐高块、用统一的接口拼起来、拼完还能精确地跑，这么玩的人很少，但不是零。这本书把这件事叫乐高经济，这份自述就是一份乐高说明书。
 
-## 数据
+这本书的主角是经济学，是当代人文学科。LIT 打字球算法，全称打字球拟态算法：一个暴力计算器，一个无孔不入的拟态怪；游戏里的 mimic 会变成箱子、变成门、变成你想要的东西；LIT 会变成工厂、市场、银行、学校，只要你能把它写成状态和转移。它不聪明，它只是把表跑完；它不挑食，什么都能建模。
 
-`CLAPv2/MusicCaps`：5352 条 10 秒音乐 clip + 人工 `caption`，10 个
-parquet shard，共 9.8 GB。`datasets` 流式读取；`--limit` 控制先看多少条。
-`build` 直接 `datasets.load_dataset(..., streaming=True)` 默认流式，不整盘
-下载。国内直连超时就加 `--hf-endpoint https://hf-mirror.com`。
+仓库里同时放着两条线：一条是书稿，一条是算子。书稿讲经济学怎么一路走到算法经济与算法治理；算子是一个数据接口，把一张整数表交进去，拿回一组精确成立的结构方程。它不是拟合，是规划；不是估计，是搜索。
 
-## 构建速度场
+## 打字球算法
 
-```sh
-cd /root/LIT-M1
-source /etc/network_turbo 2>/dev/null
+打字球算法（全称打字球拟态算法）是本书自己开发的一个确定性算法规划器。它其实就是最蠢的那种暴力拟合器：把状态空间铺开，一个一个试。但它不靠蛮力，靠整数格迭代的代数办法，把搜索空间压成一张表，把求解效率提上去。它是一个计算器，一个因果结构方程计算器。
 
-HF_HUB_ETAG_TIMEOUT=60 HF_HUB_DOWNLOAD_TIMEOUT=300 \
-  .venv/bin/python scripts/flow_match.py build \
-    --limit 500 --device cuda
-```
+为什么用它？因为很多经济数据，用常规方法要算一年，甚至要请出显卡矩阵；打字球拟态算法把这些表当成整数格上的点，用精确搜索代替浮点拟合，在这些整数表上，两秒钟给出结果。它不训练，不估计，不逼近；它只做一件事：在表上找到那条精确成立的路。
 
-- 每条 clip：解码 PCM → EnCodec latent `x1` → `x0` 粉噪 → `v = x1 - x0`
-  → 时间归一到 `PROTO_FRAMES`（20 s）→ 累加到全局场和该 `caption` 描述场
-  （FMA 的 tags/genres 仍在，作为备用数据源）。
-- 保存 `checkpoints/flow_fields.pt`；`--save-every N` 可每 N 首快照。
-- `--limit 0` 表示读全部 5352 条（9.8 GB）；每条 caption 一个场，
-  全量 `flow_fields.pt` 约 4 GB，先 `--limit 500`（约 0.4 GB）就够跑通。
+一个球是一个确定性转移系统；多个球可以放在同一张桌子上，动作可以指向自己，也可以指向别人——人可以给球发动作，球也可以给球发动作。接口在 `lit_operator/interact.py`，说明在 [多球交互](docs/appendix/interaction.md)。
 
-## 生成
+## 两条线并行
 
-```sh
-.venv/bin/python scripts/flow_match.py gen \
-  --text "classical piano" --seconds 30 --device cuda \
-  --out outputs/classical30.wav
-```
+| 线 | 内容 | 入口 |
+| :-- | :-- | :-- |
+| 书稿 | 前言 + 五部：政治经济学、微观、宏观、博弈论与机制设计、计算 | [docs/preface/](docs/preface/) |
+| 算子 | 数据接口：表进，方程出；后端是一棵搜索树，不对外暴露 | [docs/appendix/api.md](docs/appendix/api.md) |
 
-- 文本提示走 CLAP，选最近的描述速度场（无阈值）；CLAP 相似度只在停机后
-  报告。
-- `FlowWorld` 暴露 [描述场, 全局场] 两个 action；每步标准欧拉
-  `x ← x + h·v`，LIT 搜索到 `t=1` 停机；路径就是欧拉程序，回放、解码。
-- `--steps 32`（`EULER_STEPS`）；`--max-nodes` 是搜索预算；没有路径就
-  如实返回，不编动作。
+## 项目受众
 
-## 检查点
+- 学经济学、但想把模型写成可执行方程的人；
+- 学计算科学、人工智能、但想找一个真实领域练搜索与规划的人；
+- 教书的人：每一章配一张小表，学生把表喂进去，方程被推出来。
 
-- `checkpoints/flow_fields.pt` — `{"global": 128×1500, "text": {desc:
-  {"v": 128×1500, "emb": 512, "count"}}, "proto_frames": 1500}`
+基础要求不高：会看表，会写一点 Python，知道什么是方程。
+
+## 在线阅读
+
+https://zixi-reasoning.github.io/how-lit/
 
 ## 目录
 
-- `scripts/flow_match.py` —— `build`（流式 FMA → 速度场）+ `gen`（算子搜索 → wav）
-- `lit_m1/` —— FMA 流式解码、EnCodec、CLAP、16-hex 编码、粉噪、配置
-- `lit_operator/` —— LIT C 核心与 `lit_world.py` 绑定（世界模型算子）
+| 章节 | 简介 | 状态 |
+| :-- | :-- | :-- |
+| [前言](docs/preface/) | 为什么用计算重写经济学；最小的一个经济 | 🚧 |
+| [第一部 政治经济学](docs/chapter1/) | 斯密、李嘉图、马克思；收在计算争论 | 🚧 |
+| [第二部 微观](docs/chapter2/) | 边际革命、一般均衡、Marshall | 🚧 |
+| [第三部 宏观](docs/chapter3/) | 凯恩斯、芝加哥、理性预期 | 🚧 |
+| [第四部 博弈论与机制设计](docs/chapter4/) | 均衡是不动点，规则是可执行算法 | 🚧 |
+| [第五部 打字球](docs/chapter5/) | 计算与打字球前传：Haavelmo、Pearl、算法经济与算法治理 | 🚧 |
+| [终章 实战与算子](docs/final/) | 2020 年以后的中美数据：电影、AI、就业、科技、教育、传媒、多球、算子 | 🚧 |
+| [数据接口](docs/appendix/api.md) | `POST /plan`，整数表进，精确方程出 | ✅ |
+
+## 贡献者名单
+
+| 姓名 | 职责 | 简介 |
+| :-- | :-- | :-- |
+| 李籽溪 | 项目负责人 | 写书稿，也写算子 |
+
+## 参与贡献
+
+- 如果你发现了一些问题，可以提 Issue 进行反馈；如果提完没有人回复，可以联系[保姆团队](https://github.com/datawhalechina/DOPMC/blob/main/OP.md)的同学跟进~
+- 如果你想参与贡献本项目，可以提 Pull Request；如果提完没有人回复，可以联系[保姆团队](https://github.com/datawhalechina/DOPMC/blob/main/OP.md)的同学跟进~
+- 如果你对 Datawhale 很感兴趣并想要发起一个新的项目，请按照[Datawhale开源项目指南](https://github.com/datawhalechina/DOPMC/blob/main/GUIDE.md)进行操作即可~
+
+
+## LICENSE
+
+<a rel="license" href="http://creativecommons.org/licenses/by-nc-sa/4.0/"><img alt="知识共享许可协议" style="border-width:0" src="https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey" /></a><br />本作品采用<a rel="license" href="http://creativecommons.org/licenses/by-nc-sa/4.0/">知识共享署名-非商业性使用-相同方式共享 4.0 国际许可协议</a>进行许可。

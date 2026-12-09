@@ -1,0 +1,27 @@
+{
+  "导言": {
+    "path": "docs/chapter1/index.md",
+    "cjk": 4999,
+    "forbidden": {}
+  },
+  "斯密": {
+    "path": "docs/chapter1/smith/index.md",
+    "cjk": 9040,
+    "forbidden": {}
+  },
+  "李嘉图": {
+    "path": "docs/chapter1/ricardo/index.md",
+    "cjk": 8000,
+    "forbidden": {}
+  },
+  "马克思": {
+    "path": "docs/chapter1/marx/index.md",
+    "cjk": 8038,
+    "forbidden": {}
+  },
+  "计算争论": {
+    "path": "docs/chapter1/calculation/index.md",
+    "cjk": 8030,
+    "forbidden": {}
+  }
+}

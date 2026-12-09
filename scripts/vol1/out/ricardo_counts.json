@@ -1,0 +1,63 @@
+{
+  "states": 121,
+  "actions_internal": 4,
+  "best_state": [
+    10,
+    0
+  ],
+  "best_payoff": 13.5,
+  "autarky_state": [
+    5,
+    5
+  ],
+  "autarky_payoff": 11.25,
+  "path": [
+    [
+      5,
+      5
+    ],
+    [
+      5,
+      4
+    ],
+    [
+      5,
+      3
+    ],
+    [
+      5,
+      2
+    ],
+    [
+      5,
+      1
+    ],
+    [
+      5,
+      0
+    ],
+    [
+      6,
+      0
+    ],
+    [
+      7,
+      0
+    ],
+    [
+      8,
+      0
+    ],
+    [
+      9,
+      0
+    ],
+    [
+      10,
+      0
+    ]
+  ],
+  "price_cloth_in_wine": 0.7,
+  "opportunity_cost_england_cloth": 0.4,
+  "opportunity_cost_portugal_cloth": 1.0
+}

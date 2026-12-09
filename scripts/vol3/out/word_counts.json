@@ -1,0 +1,54 @@
+{
+  "file": "docs/chapter3/index.md",
+  "cjk_total": 10497,
+  "sections": [
+    {
+      "section": "（开头）",
+      "cjk": 7
+    },
+    {
+      "section": "一个故事",
+      "cjk": 821
+    },
+    {
+      "section": "历史背景",
+      "cjk": 1185
+    },
+    {
+      "section": "符号表",
+      "cjk": 436
+    },
+    {
+      "section": "有效需求与乘数",
+      "cjk": 1264
+    },
+    {
+      "section": "流动性偏好与 IS–LM",
+      "cjk": 1163
+    },
+    {
+      "section": "状态转移表",
+      "cjk": 997
+    },
+    {
+      "section": "模型的边界",
+      "cjk": 987
+    },
+    {
+      "section": "两张图",
+      "cjk": 897
+    },
+    {
+      "section": "自己动手",
+      "cjk": 1385
+    },
+    {
+      "section": "结果",
+      "cjk": 1009
+    },
+    {
+      "section": "课后思考",
+      "cjk": 346
+    }
+  ]
+}

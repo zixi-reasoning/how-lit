@@ -1,0 +1,53 @@
+{
+  "p_star": [
+    1.018868,
+    1.603774,
+    1.0
+  ],
+  "z_star": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "tatonnement_steps": 10,
+  "tatonnement_converged": true,
+  "p_final": [
+    1.018868,
+    1.603773,
+    1.0
+  ],
+  "lambda_results": [
+    {
+      "lambda": 0.1,
+      "steps": 23,
+      "converged": true
+    },
+    {
+      "lambda": 0.2,
+      "steps": 10,
+      "converged": true
+    },
+    {
+      "lambda": 0.3,
+      "steps": 100,
+      "converged": true
+    },
+    {
+      "lambda": 0.5,
+      "steps": 5,
+      "converged": false
+    }
+  ],
+  "edgeworth": {
+    "price_ratio": 0.580645,
+    "x_a": [
+      4.633333,
+      1.793548
+    ],
+    "x_b": [
+      2.366667,
+      3.206452
+    ]
+  },
+  "walras_law": 0.0
+}

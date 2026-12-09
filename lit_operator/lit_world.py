@@ -49,7 +49,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LIB_NAME = "liblit.dylib" if sys.platform == "darwin" else "liblit.so"
 LIB_PATHS = (
     os.path.join(HERE, LIB_NAME),
-    os.path.join(HERE, "..", "sandbox", "lerobot_host", LIB_NAME),
     os.path.join(HERE, "..", LIB_NAME),
 )
 for _p in LIB_PATHS:
@@ -460,11 +459,79 @@ class LitWorld:
         """
         return self.program_key(self.world.key(obs))
 
+    def program_open(self, obs):
+        """State-conditioned DFS over the tree: (path, final_obs) or None.
+
+        At each node, try every child whose action is in the current open
+        set and whose stored next key equals the key produced by the
+        current world.  A path learned on song A is skipped on song B
+        because the preview key does not match; the DFS then tries the
+        other open branches.  This is what lets one tree serve every song
+        without replaying the first song's goal path.
+        """
+        w = self.world
+        key = w.key(obs)
+        sess = node = None
+        for s in self.sessions.values():
+            n = s.key_node.get(key)
+            if n is not None:
+                sess, node = s, n
+                break
+        if sess is None:
+            return None
+        allowed = getattr(w, "allowed", None)
+        has_snap = hasattr(w, "snapshot") and hasattr(w, "restore")
+
+        def dfs(cur, cur_obs, path):
+            v = sess.node(cur)
+            if v is None:
+                return None
+            if v.goal:
+                # A goal node in the tree may belong to another song; the
+                # current world's judge is the final authority.
+                g, d = w.judge(cur_obs)
+                if g and not d:
+                    return path, cur_obs
+            snap = w.snapshot() if has_snap else None
+            for idx, cv in sess.children(cur):
+                if sess.is_dead(idx, cv):
+                    continue
+                a = w.decode(cv.act)
+                if allowed is not None and int(a[0]) not in allowed:
+                    continue
+                preview = getattr(w, "preview_key", None)
+                if preview is not None:
+                    nk = preview(a)
+                    if (cv.key.hi, cv.key.lo) != nk:
+                        continue
+                obs2 = w.step(a)
+                got = dfs(idx, obs2, path + [a])
+                if got is not None:
+                    return got
+                if has_snap:
+                    w.restore(snap)
+            return None
+
+        return dfs(node, obs, [])
+
     def choose(self, obs, sess, cur, kids):
         w = self.world
         path = sess.plan(cur)
         if path:
-            return w.decode(path[0]), "plan"
+            a = w.decode(path[0])
+            allowed = getattr(w, "allowed", None)
+            ok = allowed is None or int(a[0]) in allowed
+            if ok:
+                preview = getattr(w, "preview_key", None)
+                if preview is not None:
+                    nk = preview(a)
+                    la = w.encode(a)
+                    ok = any(
+                        sess.same_act(cv.act, la)
+                        and (cv.key.hi, cv.key.lo) == nk
+                        for _i, cv in sess.children(cur))
+            if ok:
+                return a, "plan"
         # The host proposes one action on a node's first expansion; after
         # that the open set explores the alternatives and the tree grows.
         if not kids:

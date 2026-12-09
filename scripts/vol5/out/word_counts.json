@@ -1,0 +1,62 @@
+{
+  "chapter": "docs/chapter5/index.md",
+  "cjk_total": 15871,
+  "sections": [
+    {
+      "title": "(front matter)",
+      "cjk": 16
+    },
+    {
+      "title": "一个故事",
+      "cjk": 2087
+    },
+    {
+      "title": "历史背景",
+      "cjk": 2303
+    },
+    {
+      "title": "符号表",
+      "cjk": 232
+    },
+    {
+      "title": "结构方程",
+      "cjk": 1266
+    },
+    {
+      "title": "状态转移表",
+      "cjk": 1364
+    },
+    {
+      "title": "模型的边界",
+      "cjk": 950
+    },
+    {
+      "title": "三张图",
+      "cjk": 516
+    },
+    {
+      "title": "自己动手",
+      "cjk": 2530
+    },
+    {
+      "title": "打字球",
+      "cjk": 2909
+    },
+    {
+      "title": "结果",
+      "cjk": 1188
+    },
+    {
+      "title": "课后思考",
+      "cjk": 469
+    }
+  ],
+  "forbidden": {
+    "我们": 0,
+    "unicode_arrow": 0,
+    "construction": 0,
+    "outline": 0,
+    "to_write": 0
+  },
+  "lint_issues": []
+}
