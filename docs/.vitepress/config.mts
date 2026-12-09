@@ -75,6 +75,7 @@ export default defineConfig({
             text: '附录卷',
             items: [
               { text: '导览', link: '/appendix/' },
+              { text: '配套资源', link: '/appendix/resources' },
               { text: '打字球拟态算法说明书', link: '/appendix/mimic' },
               { text: '数据接口', link: '/appendix/api' },
               { text: '多球交互', link: '/appendix/interaction' },
@@ -91,8 +92,8 @@ export default defineConfig({
       pattern: `https://github.com/zixi-reasoning/${repo}/blob/main/docs/:path`
     },
     footer: {
-      message: '本作品采用 CC BY-NC-SA 4.0 许可协议',
-      copyright: '© 2026 李籽溪'
+      message: '网站版采用 CC BY-NC-SA 4.0 许可协议；版权归作者所有',
+      copyright: '© 2026 李籽溪。保留所有权利。'
     }
   }
 })

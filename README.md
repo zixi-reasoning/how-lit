@@ -7,7 +7,7 @@
 > [!NOTE]
 > 📝 全书初稿完成，正在审读。
 
-经济学不是从定义开始的，是从人怎么过日子开始的。斯密在格拉斯哥看制针厂，马克思在伦敦读工厂视察员的报告，凯恩斯在战后算英国的债务——每一个时代的人，都在用自己的日子回答同一个问题：一个社会怎么组织它的生产、分配和再生产。
+经济学，乃至人文学科不是从定义开始的，是从人怎么过日子开始的。斯密在格拉斯哥看制针厂，马克思在伦敦读工厂视察员的报告，凯恩斯在战后算英国的债务——每一个时代的人，都在用自己的日子回答同一个问题：一个社会怎么组织它的生产、分配和再生产。
 
 计算科学不是经济学的工具箱，而是它的语法。
 
@@ -59,6 +59,7 @@ https://zixi-reasoning.github.io/how-lit/
 | [终章 实战与算子](docs/final/) | 2020 年以后的中美数据：六个议题、8192 人的群体决策、能量地形 | ✅ 初稿 |
 | [附录卷](docs/appendix/) | 说明书、数据接口、多球交互 | ✅ 初稿 |
 | [数学附录](docs/appendix/math.md) | 真值表与状态空间、波兰数学的不动点、Leontief 逆、比较优势、再生产、匹配、softmax、反事实、算子球 | ✅ 初稿 |
+| [配套资源](docs/appendix/resources.md) | 数据、脚本、图与全部地址；正文只说“见配套资源” | ✅ 初稿 |
 | [数据接口](docs/appendix/api.md) | `POST /plan`，整数表进，精确方程出 | ✅ |
 
 ## 贡献者名单
@@ -75,4 +76,6 @@ https://zixi-reasoning.github.io/how-lit/
 
 ## LICENSE
 
-<a rel="license" href="http://creativecommons.org/licenses/by-nc-sa/4.0/"><img alt="知识共享许可协议" style="border-width:0" src="https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey" /></a><br />本作品采用<a rel="license" href="http://creativecommons.org/licenses/by-nc-sa/4.0/">知识共享署名-非商业性使用-相同方式共享 4.0 国际许可协议</a>进行许可。
+Copyright © 2026 李籽溪。保留所有权利。
+
+网站版以 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 许可发布，供阅读、分享与非商业性讨论；该许可不转移版权，也不包括图书出版、影视改编、翻译、商业发行等权利。详见 [LICENSE](LICENSE)。
