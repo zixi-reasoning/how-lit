@@ -60,6 +60,7 @@ export default defineConfig({
           {
             text: '终章 实战与算子',
             items: [
+              { text: '硬核导读', link: '/final/guide' },
               { text: '导览', link: '/final/' },
               { text: '电影与文化产业', link: '/final/film/' },
               { text: 'AI 与算力', link: '/final/ai/' },
@@ -68,6 +69,7 @@ export default defineConfig({
               { text: '教育与文化资本', link: '/final/education/' },
               { text: '文化传播与两党政治', link: '/final/media/' },
               { text: '多球与反事实', link: '/final/multiball/' },
+              { text: '社区与群体决策', link: '/final/community/' },
               { text: '算子讲解', link: '/final/operator/' }
             ]
           },
@@ -77,7 +79,8 @@ export default defineConfig({
               { text: '导览', link: '/appendix/' },
               { text: '打字球拟态算法说明书', link: '/appendix/mimic' },
               { text: '数据接口', link: '/appendix/api' },
-              { text: '多球交互', link: '/appendix/interaction' }
+              { text: '多球交互', link: '/appendix/interaction' },
+              { text: '数学附录', link: '/appendix/math' }
             ]
           },
         ]

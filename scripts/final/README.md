@@ -34,6 +34,19 @@ python3 scripts/final/media/make_media.py
 python3 scripts/final/multiball/simulate.py
 python3 scripts/final/multiball/make_multiball.py
 
+python3 scripts/final/community/fetch_community.py
+python3 scripts/final/community/simulate_community.py
+python3 scripts/final/community/cluster_community.py
+python3 scripts/final/community/energy_community.py
+python3 scripts/final/community/make_community.py
+
+python3 scripts/final/film/group.py
+python3 scripts/final/ai/group.py
+python3 scripts/final/jobs/group.py
+python3 scripts/final/tech/group.py
+python3 scripts/final/education/group.py
+python3 scripts/final/media/group.py
+
 python3 scripts/final/operator/run_plan.py
 python3 scripts/final/operator/make_operator.py
 ```
@@ -93,6 +106,19 @@ python3 scripts/final/operator/make_operator.py
 - 100 个球、24 个季度、四个邻居、权重 0.45、0.20、0.35；十家影院（编号 0、10、20 至 90）在 2022 年起受 35% 的产能削减。
 - 模型输出在 `data/multiball.csv`。事实组与反事实组共用初始状态和动作序列，唯一差别是策略球的掩码。
 
+### 社区
+
+- 美国：Census Tract 109.01, Tippecanoe County, Indiana，Census Reporter ACS 2020 至 2024 五年估计，表 B01001、B11001、B19001、B19013、B25003、B25010，`https://censusreporter.org/profiles/14000US18157010901-census-tract-10901-tippecanoe-in/`。
+- 中国：天津市静海区朝阳街道金海园社区，社区介绍 `https://www.12371.cn/2023/09/19/ARTI1695117019659653.shtml`；天津市 2024 年统计公报 `https://www.tj.gov.cn/sq/tjgb/202503/t20250324_6890361.html`。
+- 两边成年居民都不足 8 192，8 192 是按年龄、收入、住房分布校准的样本规模，不是社区全部人口；中国社区成年居民按常住人口 80% 折算，收入档按天津市人均可支配收入校准，均在正文写明。
+- `simulate_community.py` 用 `lit_operator/interact.py` 的 Ball、Action、Table；`cluster_community.py` 用 5 个轨迹特征做确定性 k-means；`energy_community.py` 扫 1 200 个参数点，RBF 拟合能量面。所有模型输出都不是观测。
+
+### 六个 8192 球群体模型
+
+- `scripts/final/group_common.py` 是共享引擎：8192 个球、三或四个动作、softmax、固定低差异序列抽取、24 个 tick。
+- `scripts/final/<topic>/group.py` 是薄包装，运行后在 `data/group_<topic>.csv` 写基线/反事实路径，并画 `docs/public/final-<topic>-group.png`。
+- 温度：电影 12、AI 20、就业 18、科技 20、教育 15、媒体 25；参数和转移在 `group_common.py` 的 `config()` 里，正文逐项写明。模型不下载新数据，校准参考各议题表格；输出是模型，不是观测。
+
 ### 算子
 
 - `run_plan.py` 启动 `uvicorn lit_operator.data_api:app --port 8791`，POST 两张表：国产片与进口片份额的恒等式表；观影人次与票房的六行表。结果在 `data/plan_results.json`。
@@ -111,6 +137,16 @@ python3 scripts/final/operator/make_operator.py
 | `docs/public/final-media-spending.png` | 竞选花费、外部支出、广告结构 |
 | `docs/public/final-media-polarization.png` | 媒体信任与 DW-NOMINATE |
 | `docs/public/final-multiball-fan.png` | 100 球事实与反事实 |
+| `docs/public/final-community-lines.png` | 社区参与率基线与三个反事实 |
+| `docs/public/final-community-clusters.png` | 社区网络与决策簇 |
+| `docs/public/final-community-cluster-lines.png` | 按簇分解的参与率 |
+| `docs/public/final-community-energy.png` | 1 200 点能量地形 |
+| `docs/public/final-film-group.png` | 电影 8192 观众 |
+| `docs/public/final-ai-group.png` | AI 8192 企业 |
+| `docs/public/final-jobs-group.png` | 就业 8192 劳动者 |
+| `docs/public/final-tech-group.png` | 科技 8192 投资者与企业 |
+| `docs/public/final-education-group.png` | 教育 8192 家庭 |
+| `docs/public/final-media-group.png` | 媒体 8192 选民 |
 | `docs/public/final-operator-plan.png` | `/plan` 的恒等式与空结果 |
 
 ## 已知缺口
