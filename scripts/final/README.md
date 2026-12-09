@@ -47,6 +47,11 @@ python3 scripts/final/tech/group.py
 python3 scripts/final/education/group.py
 python3 scripts/final/media/group.py
 
+python3 scripts/final/eeg/fetch_eeg.py
+python3 scripts/final/eeg/analyze_eeg.py
+python3 scripts/final/eeg/eeg_model.py
+python3 scripts/final/eeg/make_eeg.py
+
 python3 scripts/final/operator/run_plan.py
 python3 scripts/final/operator/make_operator.py
 ```
@@ -119,6 +124,14 @@ python3 scripts/final/operator/make_operator.py
 - `scripts/final/<topic>/group.py` 是薄包装，运行后在 `data/group_<topic>.csv` 写基线/反事实路径，并画 `docs/public/final-<topic>-group.png`。
 - 温度：电影 12、AI 20、就业 18、科技 20、教育 15、媒体 25；参数和转移在 `group_common.py` 的 `config()` 里，正文逐项写明。模型不下载新数据，校准参考各议题表格；输出是模型，不是观测。
 
+### 脑电
+
+- MUSIN-G（Music Listening - Genre EEG dataset），OpenNeuro ds003774，版本 1.0.2。机构：印度理工学院甘地讷格尔分校；2021 年；20 名印度被试；12 首歌曲；129 个 EEG 通道；250 Hz；每首约 100 至 132 秒；喜欢与熟悉评分 1 至 5；许可 CC0，可直接公开下载。
+- 下载地址：`https://s3.amazonaws.com/openneuro.org/ds003774/`；数据集页面：`https://openneuro.org/datasets/ds003774`。
+- 本页下载 3 名被试（sub-001、sub-002、sub-003）共 36 个 session 的 EEG；20 名被试的 240 条评分全部用于模型校准。3 人子集是公开数据的子集，正文写明。
+- `fetch_eeg.py` 下载原始 `.set`、事件和行为表；`analyze_eeg.py` 用 MNE 读取、1 至 45 Hz 带通、50 Hz 陷波、Welch 功率谱，计算 theta、alpha、beta、gamma、alpha 不对称和熵；`eeg_model.py` 跑 8192 个虚拟听众的 softmax 模型；`make_eeg.py` 画图。
+- 原始 `.set` 下载后约 1.2 GB；交付只保留特征表、示例波形和行为表，原始 `.set` 可重跑 `fetch_eeg.py` 获取。
+
 ### 算子
 
 - `run_plan.py` 启动 `uvicorn lit_operator.data_api:app --port 8791`，POST 两张表：国产片与进口片份额的恒等式表；观影人次与票房的六行表。结果在 `data/plan_results.json`。
@@ -147,6 +160,9 @@ python3 scripts/final/operator/make_operator.py
 | `docs/public/final-tech-group.png` | 科技 8192 投资者与企业 |
 | `docs/public/final-education-group.png` | 教育 8192 家庭 |
 | `docs/public/final-media-group.png` | 媒体 8192 选民 |
+| `docs/public/final-eeg-waveform.png` | 单个 session 的 EEG 波形与时频 |
+| `docs/public/final-eeg-features.png` | beta、alpha 与喜欢程度 |
+| `docs/public/final-eeg-decisions.png` | 继续听的基线与三个反事实 |
 | `docs/public/final-operator-plan.png` | `/plan` 的恒等式与空结果 |
 
 ## 已知缺口

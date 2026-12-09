@@ -42,7 +42,7 @@ export default defineConfig({
           { text: '目录', link: '/contents' },
           { text: '前言', link: '/preface/' },
           {
-            text: '第一部 政治经济学',
+            text: '第一章 政治经济学',
             items: [
               { text: '导言', link: '/chapter1/' },
               { text: '斯密：制针厂', link: '/chapter1/smith/' },
@@ -51,12 +51,12 @@ export default defineConfig({
               { text: '计算争论：市场与计划', link: '/chapter1/calculation/' }
             ]
           },
-          { text: '第二部 微观', link: '/chapter2/' },
-          { text: '第三部 宏观', link: '/chapter3/' },
-          { text: '第四部 博弈论与机制设计', link: '/chapter4/' },
-          { text: '第五部 打字球', link: '/chapter5/' },
+          { text: '第二章 微观', link: '/chapter2/' },
+          { text: '第三章 宏观', link: '/chapter3/' },
+          { text: '第四章 博弈论与机制设计', link: '/chapter4/' },
+          { text: '第五章 打字球', link: '/chapter5/' },
           {
-            text: '终章 实战与算子',
+            text: '实战',
             items: [
               { text: '硬核导读', link: '/final/guide' },
               { text: '导览', link: '/final/' },
@@ -68,6 +68,7 @@ export default defineConfig({
               { text: '文化传播与两党政治', link: '/final/media/' },
               { text: '多球与反事实', link: '/final/multiball/' },
               { text: '社区与群体决策', link: '/final/community/' },
+              { text: '第七个实验：脑电、音乐与情绪', link: '/final/eeg/' },
               { text: '算子讲解', link: '/final/operator/' }
             ]
           },
