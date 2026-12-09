@@ -14,7 +14,7 @@ export default defineConfig({
     nav: [
       { text: '目录', link: '/contents' },
       { text: '前言', link: '/preface/' },
-      { text: '数据接口', link: '/appendix/api' },
+      { text: '实战', link: '/final/' },
       { text: 'GitHub', link: `https://github.com/zixi-reasoning/${repo}` }
     ],
     search: {
@@ -58,8 +58,7 @@ export default defineConfig({
           {
             text: '实战',
             items: [
-              { text: '硬核导读', link: '/final/guide' },
-              { text: '导览', link: '/final/' },
+              { text: '实战', link: '/final/' },
               { text: '电影与文化产业', link: '/final/film/' },
               { text: 'AI 与算力', link: '/final/ai/' },
               { text: '就业与失业', link: '/final/jobs/' },
@@ -68,22 +67,12 @@ export default defineConfig({
               { text: '文化传播与两党政治', link: '/final/media/' },
               { text: '多球与反事实', link: '/final/multiball/' },
               { text: '社区与群体决策', link: '/final/community/' },
-              { text: '第七个实验：脑电、音乐与情绪', link: '/final/eeg/' },
-              { text: '算子讲解', link: '/final/operator/' }
+              { text: '脑电、音乐与情绪', link: '/final/eeg/' },
+              { text: '打字球经济推论', link: '/final/theorem' },
+              { text: '打字球与一张票房表', link: '/final/operator/' }
             ]
           },
-          {
-            text: '附录卷',
-            items: [
-              { text: '导览', link: '/appendix/' },
-              { text: '配套资源', link: '/appendix/resources' },
-              { text: '食谱', link: '/appendix/cookbook' },
-              { text: '打字球拟态算法说明书', link: '/appendix/mimic' },
-              { text: '数据接口', link: '/appendix/api' },
-              { text: '多球交互', link: '/appendix/interaction' },
-              { text: '数学附录', link: '/appendix/math' }
-            ]
-          },
+          { text: '附录卷 组装代码', link: '/appendix/' },
         ]
       }
     ],

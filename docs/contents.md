@@ -13,7 +13,7 @@
 | [第四章 博弈论与机制设计](/chapter4/) | 纳什：均衡点 | 1.4 万 |
 | [第五章 打字球](/chapter5/) | 计算与打字球前传 | 1.6 万 |
 | [实战](/final/) | 2020 年以后的中美经济：六个议题、社区、脑电、算子 | 3.3 万 |
-| [附录卷](/appendix/) | 说明书、数据接口、多球交互 | 0.4 万 |
+| [附录卷](/appendix/) | 打字球的组装代码 | — |
 
 ## 细目
 
@@ -47,7 +47,7 @@
 
 ### 实战
 
-- [导览](/final/)
+- [实战](/final/)
 - [电影与文化产业](/final/film/)
 - [AI 与算力](/final/ai/)
 - [就业与失业](/final/jobs/)
@@ -56,18 +56,13 @@
 - [文化传播与两党政治](/final/media/)
 - [多球与反事实](/final/multiball/)
 - [社区：两个居民区的群体决策](/final/community/)
-- [第七个实验：脑电、音乐与情绪](/final/eeg/)
-- [算子讲解](/final/operator/)
+- [脑电、音乐与情绪](/final/eeg/)
+- [打字球经济推论](/final/theorem)
+- [打字球与一张票房表](/final/operator/)
 
 ### 附录卷
 
-- [导览](/appendix/)
-- [配套资源](/appendix/resources)
-- [食谱](/appendix/cookbook)
-- [打字球拟态算法说明书](/appendix/mimic)
-- [数据接口](/appendix/api)
-- [多球交互](/appendix/interaction)
-- [数学附录](/appendix/math)
+- [打字球的组装代码](/appendix/)
 
 ## 怎么读
 

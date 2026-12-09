@@ -10,8 +10,8 @@ hero:
       text: 开始阅读
       link: /preface/
     - theme: alt
-      text: 数据接口
-      link: /appendix/api
+      text: 实战
+      link: /final/
 
 features:
   - title: 乐高

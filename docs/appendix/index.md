@@ -1,26 +1,45 @@
-# 附录卷
+# 打字球的组装代码
 
-正文讲完，附录收零件。附录是工具箱。
+在本地取得本书的仓库后，在仓库目录运行：
 
-四样东西，各管一段：说明书讲打字球是什么、怎么造；数据接口讲怎么把一张表喂进去；多球交互讲怎么让几个球在一张桌子上说话；数学附录把正文反复用到的工具收在一起。
+```sh
+make lib
+```
 
-## 目录
+下面是组装打字球所用的源码，展开即可阅读。
 
-| 附录 | 内容 | 入口 |
-| :-- | :-- | :-- |
-| A 打字球拟态算法说明书 | 机制、六步造法、当代人文学科的建模例子、使用清单 | [说明书](/appendix/mimic) |
-| B 数据接口 | `POST /plan`，整数表进，精确方程出 | [数据接口](/appendix/api) |
-| C 多球交互 | 人给球发动作，球给球发动作；同步 tick；反事实 | [多球交互](/appendix/interaction) |
-| D 数学附录 | 真值表与状态空间、波兰数学的不动点、Leontief 逆、比较优势、再生产、匹配、softmax、反事实、算子球 | [数学附录](/appendix/math) |
-| E 配套资源 | 数据、脚本、图与全部地址；正文只说“见配套资源” | [配套资源](/appendix/resources) |
-| F 食谱 | 脑电与音乐的材料、处理、模型参数；六个经济议题的配方 | [食谱](/appendix/cookbook) |
+## Makefile
 
-## 怎么用
+<<< ../../Makefile
 
-想造一个模型：先读 A 的六步，再读 D 的工具。想跑一条数据：读 B，把表喂进去。想让几个模型互动：读 C，把球放在一张桌子上。想检查边界：A 的三个裂缝，D 的条件。
+## lit_core.h
 
-## 四样东西的关系
+<<< ../../lit_operator/lit_core.h
 
-说明书是语法，接口是动词，交互是句法，数学附录是词典。
+## lit_core.c
 
-先有语法，才知道什么能说；有动词，才能把一句话说完整；有句法，才能把几句话连起来；有词典，才不至于把词用错。
+<<< ../../lit_operator/lit_core.c
+
+## lit_operator.h
+
+<<< ../../lit_operator/lit_operator.h
+
+## lit_operator.c
+
+<<< ../../lit_operator/lit_operator.c
+
+## dense.h
+
+<<< ../../lit_operator/dense.h
+
+## dense.c
+
+<<< ../../lit_operator/dense.c
+
+## lit_world.py
+
+<<< ../../lit_operator/lit_world.py
+
+## interact.py
+
+<<< ../../lit_operator/interact.py
