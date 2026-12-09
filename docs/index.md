@@ -5,6 +5,9 @@ hero:
   name: "怎么办？先动手！"
   text: "人工智能时代、计算科学时代的经济学乐高说明书"
   tagline: 先拼一块看看
+  image:
+    src: /datawhale-logo.png
+    alt: Datawhale
   actions:
     - theme: brand
       text: 开始阅读

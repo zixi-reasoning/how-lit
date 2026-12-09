@@ -425,10 +425,13 @@ td {
   color: inherit;
 }
 
-/* 标题用黑体，正文用宋体：中文黑宋搭配，英文仍是 Fira Code。 */
+/* 全部中文用宋体：正文、标题、站点标题都走同一条字体栈。 */
 .vp-doc h1,
 .vp-doc h2,
 .vp-doc h3,
-.vp-doc h4 {
-  font-family: "Fira Code", "Heiti SC", "SimHei", "Noto Sans CJK SC", sans-serif;
+.vp-doc h4,
+.VPHero .name,
+.VPHero .text,
+.VPNavBarTitle .title {
+  font-family: var(--vp-font-family-base);
 }
