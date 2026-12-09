@@ -2,9 +2,9 @@
 layout: home
 
 hero:
-  name: "怎么办？先动手！"
-  text: "人工智能时代、计算科学时代的经济学乐高说明书"
-  tagline: 先拼一块看看
+  name: "打字球"
+  text: "怎么办？先动手！"
+  tagline: 人工智能计算科学时代的经济乐高说明书
   image:
     src: /datawhale-logo.png
     alt: Datawhale

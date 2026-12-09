@@ -4,8 +4,8 @@ const repo = 'how-lit'
 
 export default defineConfig({
   lang: 'zh-CN',
-  title: '怎么办？',
-  description: '人工智能时代、计算科学时代的经济学乐高说明书',
+  title: '打字球',
+  description: '怎么办？先动手！人工智能计算科学时代的经济乐高说明书',
   base: `/${repo}/`,
   head: [['link', { rel: 'icon', href: '/datawhale-logo.png' }]],
   markdown: {

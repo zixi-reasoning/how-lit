@@ -1,6 +1,8 @@
-<h1 align="center"> 怎么办？先动手！ </h1>
+<h1 align="center"> 打字球 </h1>
 
-<p align="center">人工智能时代、计算科学时代的经济学乐高说明书！</p>
+<p align="center">怎么办？先动手！</p>
+
+<p align="center">人工智能计算科学时代的经济乐高说明书</p>
 
 > [!NOTE]
 > 📝 全书初稿完成，正在审读。
