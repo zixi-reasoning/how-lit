@@ -436,6 +436,12 @@ td {
   font-family: var(--vp-font-family-base);
 }
 
+/* 深色背景用白色点阵，浅色背景保留原来的藏青色。 */
+.dark .VPHero .image-src,
+.dark .VPNavBarTitle .logo {
+  filter: brightness(0) invert(1);
+}
+
 /* 小提示的引用标志：正文里的 [注 N] 上标，链到页末的注。 */
 .vp-doc sup.cite a {
   color: var(--vp-c-brand-1);

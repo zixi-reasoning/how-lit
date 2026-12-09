@@ -1,5 +1,9 @@
 <h1 align="center"> 打字球 </h1>
 
+<p align="center">
+  <img src="docs/public/lit-matrix-adaptive.svg" width="160" alt="四行四列全连接点阵">
+</p>
+
 <p align="center">计算、经济与人类决策</p>
 
 <p align="center">怎么办？先动手！</p>

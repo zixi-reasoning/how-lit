@@ -5,6 +5,9 @@ hero:
   name: "打字球"
   text: "计算、经济与人类决策"
   tagline: 怎么办？先动手！
+  image:
+    src: /lit-matrix.svg
+    alt: 四行四列全连接的蓝色点阵
   actions:
     - theme: brand
       text: 开始阅读

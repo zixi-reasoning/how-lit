@@ -7,10 +7,14 @@ export default defineConfig({
   title: '打字球',
   description: '计算、经济与人类决策：怎么办？先动手！',
   base: `/${repo}/`,
+  head: [
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `/${repo}/lit-matrix-adaptive.svg` }]
+  ],
   markdown: {
     math: true
   },
   themeConfig: {
+    logo: '/lit-matrix.svg',
     nav: [
       { text: '目录', link: '/contents' },
       { text: '前言', link: '/preface/' },
