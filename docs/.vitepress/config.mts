@@ -72,8 +72,7 @@ export default defineConfig({
               { text: '多球与反事实', link: '/final/multiball/' },
               { text: '社区与群体决策', link: '/final/community/' },
               { text: '脑电、音乐与情绪', link: '/final/eeg/' },
-              { text: '打字球经济推论', link: '/final/theorem' },
-              { text: '打字球与一张票房表', link: '/final/operator/' }
+              { text: '打字球经济推论', link: '/final/theorem' }
             ]
           },
           { text: '附录卷 组装代码', link: '/appendix/' },

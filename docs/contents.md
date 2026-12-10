@@ -58,7 +58,6 @@
 - [社区：两个居民区的群体决策](/final/community/)
 - [脑电、音乐与情绪](/final/eeg/)
 - [打字球经济推论](/final/theorem)
-- [打字球与一张票房表](/final/operator/)
 
 ### 附录卷
 
